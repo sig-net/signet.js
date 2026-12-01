@@ -2,7 +2,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { base58, hex } from '@scure/base'
 import { keccak256, recoverAddress, createPublicClient, http } from 'viem'
 
-import { KDF_CHAIN_IDS } from '@constants'
+import { KDF_CHAIN_IDS, KEY_PURPOSES, type KeyPurpose } from '@constants'
 import type { BaseChainSignatureContract } from '@contracts/ChainSignatureContract'
 import {
   type RootPublicKey,
@@ -87,17 +87,114 @@ export const normalizeToUncompressedPubKey = (
   )
 }
 
-const EPSILON_DERIVATION_PREFIX = 'sig.network v2.0.0 epsilon derivation'
+const KEY_VERSION_1_DERIVATION_PREFIX = 'sig.network v2.0.0 epsilon derivation'
+const KEY_VERSION_2_DERIVATION_PREFIX = 'sig.network derivation'
+const KEY_VERSION_1_SYSTEM_SENDER = '%admin#'
+
+let keyVersion1WarningShown = false
 
 /**
- * Derives a child public key from a parent public key using the Sig.Network epsilon derivation scheme.
- * The parent public keys are defined in @constants.ts
+ * Throws the MPC's refusal when the key version cannot derive a key of the purpose.
+ */
+export function assertKeyVersionForPurpose(
+  keyVersion: number,
+  purpose: KeyPurpose
+): void {
+  if (keyVersion > 2) {
+    throw new Error(`key version ${keyVersion} is not supported`)
+  }
+
+  if (
+    (purpose === KEY_PURPOSES.BIDIRECTIONAL ||
+      purpose === KEY_PURPOSES.ATTESTATION) &&
+    keyVersion < 2
+  ) {
+    throw new Error(`key version ${keyVersion}: predates bidirectional keys`)
+  }
+
+  if (keyVersion < 1) {
+    throw new Error(`key version ${keyVersion} is not supported`)
+  }
+}
+
+/**
+ * Builds the string whose keccak256 is the epsilon of a key, as the MPC builds it.
+ */
+export function buildDerivationPath(args: {
+  keyVersion: number
+  purpose: KeyPurpose
+  chainId: string
+  sender: string
+  path: string
+}): string {
+  const { keyVersion, purpose, chainId, sender, path } = args
+  assertKeyVersionForPurpose(keyVersion, purpose)
+
+  if (keyVersion === 2) {
+    const prefix = `${KEY_VERSION_2_DERIVATION_PREFIX}:2:${purpose}:${chainId}`
+    switch (purpose) {
+      case KEY_PURPOSES.PLAIN:
+      case KEY_PURPOSES.BIDIRECTIONAL:
+        return `${prefix}:${sender}:${path}`
+      case KEY_PURPOSES.ATTESTATION:
+        return `${prefix}:${sender}`
+      case KEY_PURPOSES.SYSTEM:
+        return `${prefix}:${path}`
+    }
+  }
+
+  const keyVersion1Sender =
+    purpose === KEY_PURPOSES.SYSTEM ? KEY_VERSION_1_SYSTEM_SENDER : sender
+  return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${keyVersion1Sender}:${path}`
+}
+
+/**
+ * Derives the public key of a purpose from the root public key, as the MPC derives it.
+ */
+export function derivePublicKeyByPurpose(args: {
+  rootPublicKey: UncompressedPubKeySEC1
+  purpose: KeyPurpose
+  chainId: string
+  keyVersion: number
+  sender: string
+  path: string
+}): UncompressedPubKeySEC1 {
+  const { rootPublicKey, purpose, chainId, keyVersion, sender, path } = args
+  const validChainIds: string[] = Object.values(KDF_CHAIN_IDS)
+  if (!validChainIds.includes(chainId)) {
+    throw new Error('Invalid chain ID')
+  }
+
+  const derivationPath = buildDerivationPath({
+    keyVersion,
+    purpose,
+    chainId,
+    sender,
+    path,
+  })
+
+  if (keyVersion === 1 && !keyVersion1WarningShown) {
+    keyVersion1WarningShown = true
+    console.warn('key version 1 is deprecated: derive with key version 2')
+  }
+
+  const scalarHex = keccak256(new TextEncoder().encode(derivationPath)).slice(2)
+
+  const rootPoint = secp256k1.Point.fromHex(rootPublicKey)
+  const scalarTimesG = secp256k1.Point.BASE.multiply(BigInt(`0x${scalarHex}`))
+  const childPoint = rootPoint.add(scalarTimesG)
+
+  return childPoint.toHex(false) as UncompressedPubKeySEC1
+}
+
+/**
+ * Derives the `plain` key of a sender and path, at key version 2, or 1 which is deprecated.
  *
- * @param rootUncompressedPubKeySEC1 - The parent public key in uncompressed SEC1 format (e.g. 04 || x || y)
- * @param predecessorId - The predecessor ID is the address of the account calling the signer contract (e.g EOA or Contract Address)
- * @param path - Optional derivation path suffix (defaults to empty string)
- * @param chainId - CAIP-2 chain identifier used for derivation
- * @param keyVersion - Key version (must be >= 1 for v2 derivation)
+ * @param rootUncompressedPubKeySEC1 - The root public key in uncompressed SEC1 format (e.g. 04 || x || y)
+ * @param predecessorId - The address of the account calling the signer contract (e.g EOA or Contract Address)
+ * @param path - Derivation path suffix (defaults to empty string)
+ * @param chainId - CAIP-2 identifier of the chain the request comes from
+ * @param keyVersion - Key version, 2 or 1
  * @returns The derived child public key in uncompressed SEC1 format (04 || x || y)
  */
 export function deriveChildPublicKey(
@@ -107,25 +204,32 @@ export function deriveChildPublicKey(
   chainId: string,
   keyVersion: number
 ): UncompressedPubKeySEC1 {
-  const validChainIds: string[] = Object.values(KDF_CHAIN_IDS)
-  if (!validChainIds.includes(chainId)) {
-    throw new Error('Invalid chain ID')
-  }
+  return derivePublicKeyByPurpose({
+    rootPublicKey: rootUncompressedPubKeySEC1,
+    purpose: KEY_PURPOSES.PLAIN,
+    chainId,
+    keyVersion,
+    sender: predecessorId,
+    path,
+  })
+}
 
-  if (keyVersion < 1) {
-    throw new Error(
-      'key_version 0 (legacy v1 derivation) is not supported. Use key_version >= 1.'
-    )
-  }
-
-  const derivationPath = `${EPSILON_DERIVATION_PREFIX}:${chainId}:${predecessorId}:${path}`
-  const scalarHex = keccak256(new TextEncoder().encode(derivationPath)).slice(2)
-
-  const oldPoint = secp256k1.Point.fromHex(rootUncompressedPubKeySEC1)
-  const scalarTimesG = secp256k1.Point.BASE.multiply(BigInt(`0x${scalarHex}`))
-  const newPoint = oldPoint.add(scalarTimesG)
-
-  return newPoint.toHex(false) as UncompressedPubKeySEC1
+/**
+ * Derives the key a contract verifies bidirectional responses with, always at key version 2.
+ */
+export function deriveAttestationPublicKey(
+  rootPublicKey: UncompressedPubKeySEC1,
+  sender: string,
+  chainId: string
+): UncompressedPubKeySEC1 {
+  return derivePublicKeyByPurpose({
+    rootPublicKey,
+    purpose: KEY_PURPOSES.ATTESTATION,
+    chainId,
+    keyVersion: 2,
+    sender,
+    path: '',
+  })
 }
 
 /**
