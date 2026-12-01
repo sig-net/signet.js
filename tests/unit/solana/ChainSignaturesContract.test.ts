@@ -108,7 +108,7 @@ describe('response window', () => {
     const signed = contract.sign({
       payload: Array(32).fill(1),
       path: '',
-      key_version: 0,
+      key_version: 2,
     })
     void signed.catch(() => undefined)
     await vi.advanceTimersByTimeAsync(200_000)

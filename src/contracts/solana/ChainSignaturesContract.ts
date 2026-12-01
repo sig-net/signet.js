@@ -264,6 +264,12 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       remainingSigners?: Signer[]
     }
   ): Promise<RSVSignature> {
+    cryptography.assertKeyVersionForPurpose(
+      args.key_version,
+      KEY_PURPOSES.PLAIN
+    )
+    cryptography.warnIfKeyVersion1(args.key_version)
+
     const algo = options?.sign?.algo ?? ''
     const dest = options?.sign?.dest ?? ''
     const params = options?.sign?.params ?? ''

@@ -187,6 +187,12 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       },
     }
   ): Promise<RSVSignature> {
+    cryptography.assertKeyVersionForPurpose(
+      args.key_version,
+      KEY_PURPOSES.PLAIN
+    )
+    cryptography.warnIfKeyVersion1(args.key_version)
+
     const { txHash, requestId } = await this.createSignatureRequest(
       args,
       options
