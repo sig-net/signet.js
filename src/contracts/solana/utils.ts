@@ -55,7 +55,7 @@ export interface SolanaBidirectionalRequestIdArgs {
  *   address: 'So11111111111111111111111111111111111111112',
  *   payload: new Uint8Array([1, 2, 3, 4]),
  *   path: 'solana,1',
- *   keyVersion: 1,
+ *   keyVersion: 2,
  *   chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
  *   algo: '',
  *   dest: '',

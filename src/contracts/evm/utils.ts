@@ -37,7 +37,7 @@ export const getChain = (chainId: number): Chain => {
  *   address: '0x8626f6940E2eb28930eFb4CeF49B2d1F2C9C1199',
  *   payload: '0xdeadbeef',
  *   path: 'ethereum,1',
- *   keyVersion: 1,
+ *   keyVersion: 2,
  *   chainId: 1n,
  *   algo: '',
  *   dest: '',
