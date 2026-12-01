@@ -28,6 +28,7 @@ import type {
   BalanceResponse,
 } from '@chain-adapters/Cosmos/types'
 import { fetchChainInfo } from '@chain-adapters/Cosmos/utils'
+import type { KeyPurpose } from '@constants'
 import type { BaseChainSignatureContract } from '@contracts/ChainSignatureContract'
 import type { HashToSign, RSVSignature, KeyDerivationPath } from '@types'
 import { cryptography } from '@utils'
@@ -122,7 +123,8 @@ export class Cosmos extends ChainAdapter<
   async deriveAddressAndPublicKey(
     predecessor: string,
     path: KeyDerivationPath,
-    keyVersion: number
+    keyVersion: number,
+    purpose?: KeyPurpose
   ): Promise<{
     address: string
     publicKey: string
@@ -132,6 +134,7 @@ export class Cosmos extends ChainAdapter<
       path,
       predecessor,
       keyVersion,
+      purpose,
     })
 
     if (!uncompressedPubKey) {
