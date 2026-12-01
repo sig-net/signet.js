@@ -1,3 +1,4 @@
+import { assertKeyVersionForPurpose } from '@utils/cryptography'
 import {
   bytesToHex,
   encodeAbiParameters,
@@ -5,6 +6,8 @@ import {
   parseAbiParameters,
   keccak256,
 } from 'viem'
+
+import { KEY_PURPOSES } from '@constants'
 
 export interface SolanaRequestIdArgs {
   address: string
@@ -93,12 +96,13 @@ export function getRequestIdRespond(request: SolanaRequestIdArgs): string {
  * @param request.sender - The sender's address (Solana public key as string)
  * @param request.payload - The data payload to be signed
  * @param request.caip2Id - The CAIP-2 identifier of the target chain the transaction executes on (e.g., 'eip155:1')
- * @param request.keyVersion - The version of the signing key
+ * @param request.keyVersion - The version of the signing key, which must be 2: a bidirectional request is key version 2 only
  * @param request.path - The derivation path for the signing key
  * @param request.algo - The signing algorithm identifier
  * @param request.dest - The destination identifier for the signature
  * @param request.params - Additional parameters for the signing process
  * @returns The keccak256 hash of the packed encoded request as a hex string
+ * @throws When the key version is not 2, with the MPC's refusal
  *
  * @example
  * ```typescript
@@ -120,7 +124,7 @@ export function getRequestIdRespond(request: SolanaRequestIdArgs): string {
  *   sender: 'So11111111111111111111111111111111111111112',
  *   payload: hexToBytes(unsignedTx),
  *   caip2Id: 'eip155:1',
- *   keyVersion: 1,
+ *   keyVersion: 2,
  *   path: 'ethereum,1',
  *   algo: 'ECDSA',
  *   dest: '',
@@ -131,6 +135,7 @@ export function getRequestIdRespond(request: SolanaRequestIdArgs): string {
 export function getRequestIdBidirectional(
   request: SolanaBidirectionalRequestIdArgs
 ): string {
+  assertKeyVersionForPurpose(request.keyVersion, KEY_PURPOSES.BIDIRECTIONAL)
   const payloadHex = bytesToHex(new Uint8Array(request.payload))
 
   const encoded = encodePacked(

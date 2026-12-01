@@ -23,6 +23,7 @@ import type {
   EVMTypedData,
 } from '@chain-adapters/EVM/types'
 import { fetchEVMFeeProperties } from '@chain-adapters/EVM/utils'
+import type { KeyPurpose } from '@constants'
 import type { BaseChainSignatureContract } from '@contracts/ChainSignatureContract'
 import type { HashToSign, RSVSignature, KeyDerivationPath } from '@types'
 
@@ -96,7 +97,8 @@ export class EVM extends ChainAdapter<
   async deriveAddressAndPublicKey(
     predecessor: string,
     path: KeyDerivationPath,
-    keyVersion: number
+    keyVersion: number,
+    purpose?: KeyPurpose
   ): Promise<{
     address: string
     publicKey: string
@@ -105,6 +107,7 @@ export class EVM extends ChainAdapter<
       path,
       predecessor,
       keyVersion,
+      purpose,
     })
 
     if (!uncompressedPubKey) {
