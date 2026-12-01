@@ -278,7 +278,7 @@ describe('derivation', () => {
     )
   })
 
-  it.each([
+  const KEY_VERSION_REFUSALS = [
     [
       0,
       KEY_PURPOSES.BIDIRECTIONAL,
@@ -297,17 +297,83 @@ describe('derivation', () => {
     [3, KEY_PURPOSES.SYSTEM, KEY_VERSION_3_ERROR],
     [0, KEY_PURPOSES.PLAIN, 'key version 0 is not supported'],
     [0, KEY_PURPOSES.SYSTEM, 'key version 0 is not supported'],
-  ] as const)('refuses key version %i for %s', (keyVersion, purpose, error) => {
-    expect(() =>
-      cryptography.buildDerivationPath({
-        keyVersion,
-        purpose,
-        chainId: 'eip155:1',
-        sender: '0x1111111111111111111111111111111111111111',
-        path: 'eth-path',
-      })
-    ).toThrow(error)
-  })
+  ] as const
+
+  it.each(KEY_VERSION_REFUSALS)(
+    'buildDerivationPath refuses key version %i for %s',
+    (keyVersion, purpose, error) => {
+      expect(() =>
+        cryptography.buildDerivationPath({
+          keyVersion,
+          purpose,
+          chainId: 'eip155:1',
+          sender: '0x1111111111111111111111111111111111111111',
+          path: 'eth-path',
+        })
+      ).toThrow(error)
+    }
+  )
+
+  it.each(KEY_VERSION_REFUSALS)(
+    'derivePublicKeyByPurpose refuses key version %i for %s',
+    (keyVersion, purpose, error) => {
+      expect(() =>
+        cryptography.derivePublicKeyByPurpose({
+          rootPublicKey: ROOT_PUBLIC_KEY,
+          keyVersion,
+          purpose,
+          chainId: 'eip155:1',
+          sender: '0x1111111111111111111111111111111111111111',
+          path: 'eth-path',
+        })
+      ).toThrow(error)
+    }
+  )
+
+  const NOT_A_KEY_VERSION = [
+    [
+      Number.NaN,
+      KEY_PURPOSES.BIDIRECTIONAL,
+      'key version NaN is not supported',
+    ],
+    ['2', KEY_PURPOSES.BIDIRECTIONAL, 'key version 2 is not supported'],
+    [2n, KEY_PURPOSES.PLAIN, 'key version 2 is not supported'],
+    [1.5, KEY_PURPOSES.PLAIN, 'key version 1.5 is not supported'],
+    [2, 'unknown', 'key purpose unknown is not supported'],
+    [2, undefined, 'key purpose undefined is not supported'],
+    [1, 'unknown', 'key purpose unknown is not supported'],
+  ] as const
+
+  it.each(NOT_A_KEY_VERSION)(
+    'buildDerivationPath refuses key version %s for %s',
+    (keyVersion, purpose, error) => {
+      expect(() =>
+        cryptography.buildDerivationPath({
+          keyVersion: keyVersion as never,
+          purpose: purpose as never,
+          chainId: 'eip155:1',
+          sender: 's',
+          path: 'p',
+        })
+      ).toThrow(error)
+    }
+  )
+
+  it.each(NOT_A_KEY_VERSION)(
+    'derivePublicKeyByPurpose refuses key version %s for %s',
+    (keyVersion, purpose, error) => {
+      expect(() =>
+        cryptography.derivePublicKeyByPurpose({
+          rootPublicKey: ROOT_PUBLIC_KEY,
+          keyVersion: keyVersion as never,
+          purpose: purpose as never,
+          chainId: 'eip155:1',
+          sender: 's',
+          path: 'p',
+        })
+      ).toThrow(error)
+    }
+  )
 
   it('refuses a chain outside KDF_CHAIN_IDS', () => {
     expect(() =>

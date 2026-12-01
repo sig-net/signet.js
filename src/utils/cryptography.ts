@@ -93,6 +93,8 @@ const KEY_VERSION_1_SYSTEM_SENDER = '%admin#'
 
 let keyVersion1WarningShown = false
 
+const KEY_PURPOSE_VALUES: readonly string[] = Object.values(KEY_PURPOSES)
+
 /**
  * Throws the MPC's refusal when the key version cannot derive a key of the purpose.
  */
@@ -100,6 +102,14 @@ export function assertKeyVersionForPurpose(
   keyVersion: number,
   purpose: KeyPurpose
 ): void {
+  if (typeof keyVersion !== 'number' || !Number.isInteger(keyVersion)) {
+    throw new Error(`key version ${String(keyVersion)} is not supported`)
+  }
+
+  if (!KEY_PURPOSE_VALUES.includes(purpose)) {
+    throw new Error(`key purpose ${String(purpose)} is not supported`)
+  }
+
   if (keyVersion > 2) {
     throw new Error(`key version ${keyVersion} is not supported`)
   }
@@ -114,6 +124,16 @@ export function assertKeyVersionForPurpose(
 
   if (keyVersion < 1) {
     throw new Error(`key version ${keyVersion} is not supported`)
+  }
+}
+
+/**
+ * Logs the key version 1 deprecation warning, once per process.
+ */
+export function warnIfKeyVersion1(keyVersion: number): void {
+  if (keyVersion === 1 && !keyVersion1WarningShown) {
+    keyVersion1WarningShown = true
+    console.warn('key version 1 is deprecated: derive with key version 2')
   }
 }
 
@@ -140,12 +160,23 @@ export function buildDerivationPath(args: {
         return `${prefix}:${sender}`
       case KEY_PURPOSES.SYSTEM:
         return `${prefix}:${path}`
+      default:
+        throw new Error(`key purpose ${String(purpose)} is not supported`)
     }
   }
 
-  const keyVersion1Sender =
-    purpose === KEY_PURPOSES.SYSTEM ? KEY_VERSION_1_SYSTEM_SENDER : sender
-  return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${keyVersion1Sender}:${path}`
+  if (keyVersion === 1) {
+    switch (purpose) {
+      case KEY_PURPOSES.PLAIN:
+        return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${sender}:${path}`
+      case KEY_PURPOSES.SYSTEM:
+        return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${KEY_VERSION_1_SYSTEM_SENDER}:${path}`
+      default:
+        throw new Error('key version 1: predates bidirectional keys')
+    }
+  }
+
+  throw new Error(`key version ${String(keyVersion)} is not supported`)
 }
 
 /**
@@ -173,10 +204,7 @@ export function derivePublicKeyByPurpose(args: {
     path,
   })
 
-  if (keyVersion === 1 && !keyVersion1WarningShown) {
-    keyVersion1WarningShown = true
-    console.warn('key version 1 is deprecated: derive with key version 2')
-  }
+  warnIfKeyVersion1(keyVersion)
 
   const scalarHex = keccak256(new TextEncoder().encode(derivationPath)).slice(2)
 
