@@ -48,7 +48,8 @@
     "typecheck": "tsc --noEmit",
     "check": "yarn typecheck && yarn lint && prettier --check .",
     "fix": "yarn lint --fix && yarn format",
-    "test:solana:unit": "vitest run tests/unit/solana"
+    "test:solana:unit": "vitest run tests/unit/solana",
+    "test:derivation": "vitest run tests/unit/derivation"
   },
   "author": "Sig Network",
   "license": "MIT",
