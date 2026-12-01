@@ -90,7 +90,7 @@ export circuit sendErc20(
     accessList: []
   };
   const request = constructSignBidirectionalEventV1<EvmType2TxParams<2, 0, 0>, 34>(
-    1 as Uint<8>,                 // keyVersion
+    2 as Uint<8>,                 // keyVersion
     kernel.self(),                // sender: this contract
     pad(32, "quickstart"),        // path: selects the derived account that signs
     MPCSignatureAlgorithm.ecdsa,

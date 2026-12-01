@@ -52,7 +52,7 @@ const predecessorId = '0xYourEOAOrContract'
 const { address, publicKey } = await evmChain.deriveAddressAndPublicKey(
   predecessorId,
   'any_string',
-  1
+  2
 )
 
 // Check balance
@@ -70,7 +70,7 @@ const { transaction, hashesToSign } =
 const rsvSignature = await contract.sign({
   payload: hashesToSign[0],
   path: 'any_string',
-  key_version: 1,
+  key_version: 2,
 })
 
 // Finalize and broadcast
@@ -81,6 +81,57 @@ const signedTx = evmChain.finalizeTransactionSigning({
 
 const txHash = await evmChain.broadcastTx(signedTx)
 ```
+
+## Key derivation
+
+The MPC signs with child keys derived from its root key, and a child key is derived for a
+purpose:
+
+- `plain`: a key of a sender and a path, for signing a payload.
+- `bidirectional`: a key of a sender and a path, for signing the transaction a bidirectional
+  request asks for.
+- `attestation`: one key per sender, with no path, that signs the response to a bidirectional
+  request so the requesting contract can verify it.
+- `system`: a key of a path alone, with no sender.
+
+Key version 2 puts the purpose in the derivation path, so two purposes never share a key, even
+for the same sender and path. Plain signing takes key version 2, or key version 1, which is
+deprecated and logs a warning. Bidirectional requests and attestation keys exist at key
+version 2 only, because the MPC serves them from key version 2: any other key version throws
+the MPC's refusal.
+
+- `utils.cryptography.derivePublicKeyByPurpose` derives the key of any purpose and key version.
+- `utils.cryptography.deriveAttestationPublicKey` derives the attestation key of a sender.
+- `getDerivedPublicKey` of a contract and `deriveAddressAndPublicKey` of a chain adapter take an
+  optional `purpose` after the key version, `plain` when it is left out.
+
+```ts
+import { constants, utils } from '@sig-net/signet.js'
+
+const rootPublicKey = utils.cryptography.normalizeToUncompressedPubKey(
+  constants.ROOT_PUBLIC_KEYS.TESTNET
+)
+const sender = '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU'
+const chainId = constants.KDF_CHAIN_IDS.SOLANA
+
+const bidirectionalKey = utils.cryptography.derivePublicKeyByPurpose({
+  rootPublicKey,
+  purpose: constants.KEY_PURPOSES.BIDIRECTIONAL,
+  chainId,
+  keyVersion: 2,
+  sender,
+  path: 'vault',
+})
+
+const attestationKey = utils.cryptography.deriveAttestationPublicKey(
+  rootPublicKey,
+  sender,
+  chainId
+)
+```
+
+The derivation format is specified by the MPC in
+[account-derivation.md](https://github.com/sig-net/mpc/blob/develop/doc/account-derivation.md).
 
 ## Documentation
 

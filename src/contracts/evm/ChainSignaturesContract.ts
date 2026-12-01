@@ -340,7 +340,7 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
    * const requestId = contract.getRequestId({
    *   payload: args.payload,
    *   path: '',
-   *   key_version: 1,
+   *   key_version: 2,
    * });
    * console.log(requestId); // 0x...
    * ```
