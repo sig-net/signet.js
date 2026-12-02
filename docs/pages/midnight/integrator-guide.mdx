@@ -1,4 +1,4 @@
-{/* Imported from sig-net/midnight-integration README.md at c9ab0d638532cbb14ff3c330d60a25bb3c8a1c53 by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
+{/* Imported from sig-net/midnight-integration README.md at 40dbbf173e5bbb156d776f7f0546b3fb79f49342 by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
 
 # Integrator Guide
 
@@ -111,8 +111,8 @@ Do not derive the path by hand: the compiler records it in your compiled artifac
 
 The two caller contracts in the `sig-net/midnight-integration` repository are worked examples of each case:
 
-- [`packages/test-caller-contract`](https://github.com/sig-net/midnight-integration/tree/c9ab0d638532cbb14ff3c330d60a25bb3c8a1c53/packages/test-caller-contract): the flat case, where its 9-field ledger stores the bool-schema request map at field 3 and a second map at field 6, so notifications carry depth `1` and path `[3, 0, 0, 0]` or `[6, 0, 0, 0]`.
-- [`packages/test-caller-contract-20-field`](https://github.com/sig-net/midnight-integration/tree/c9ab0d638532cbb14ff3c330d60a25bb3c8a1c53/packages/test-caller-contract-20-field): the chunked case, where its 20 fields split 5 + 15, so the map at field 19 packs as depth `2` and path `[1, 14, 0, 0]`.
+- [`packages/test-caller-contract`](https://github.com/sig-net/midnight-integration/tree/40dbbf173e5bbb156d776f7f0546b3fb79f49342/packages/test-caller-contract): the flat case, where its 9-field ledger stores the bool-schema request map at field 3 and a second map at field 6, so notifications carry depth `1` and path `[3, 0, 0, 0]` or `[6, 0, 0, 0]`.
+- [`packages/test-caller-contract-20-field`](https://github.com/sig-net/midnight-integration/tree/40dbbf173e5bbb156d776f7f0546b3fb79f49342/packages/test-caller-contract-20-field): the chunked case, where its 20 fields split 5 + 15, so the map at field 19 packs as depth `2` and path `[1, 14, 0, 0]`.
 
 ## Runtime
 
@@ -157,8 +157,9 @@ const reader = new SignetRequestResponseReader({
    // responder emits, queried from the same indexer
    eventSource: signetEventSourceFromIndexer({ queryUrl: indexerUrl }),
 
-   // Lowest Midnight block to scan for responses: the tip, taken BEFORE
-   // the first request is submitted (see "Bounding the event scan" below)
+   // Lowest Midnight block a request's first scan for responses starts at: the
+   // tip, taken BEFORE the first request is submitted (see "Bounding the event
+   // scan" below)
    responderEventsFromBlock: (await publicDataProvider.queryBlock())?.height,
 });
 
@@ -173,11 +174,13 @@ const expectedSigner = deriveEvmAddress(
 
 #### Bounding the event scan
 
-`responderEventsFromBlock` bounds the event scan the reader runs on every poll, which otherwise walks the Signet responder's whole history. Responses are emitted after their request, so it must not exceed the block in which the oldest request you still expect responses for was submitted: a fresh client takes the tip before its first request, a client resuming earlier requests uses the oldest pending request's block or omits the field. A value too high does not fail, it hides responses. Direct consumers of `streamSignetEvents` pass the same bound as `{ fromBlock }`.
+`responderEventsFromBlock` is where the reader's first scan for a request's responses starts, which otherwise walks the Signet responder's whole history. Set it to the block just before the oldest request whose responses are still pending. Responses are emitted after their request, so it must not exceed the block in which that request was submitted: a fresh client takes the tip before its first request, a client resuming earlier requests uses the oldest pending request's block or omits the field. A value too high does not fail, it hides responses. Direct consumers of `streamSignetEvents` pass the same bound as `{ fromBlock }`.
 
-> **mpcRootPublicKey** is the root public key of the MPC network. On a local stack there is no fixed value: the `sig-net/midnight-integration` [integration-test setup](https://github.com/sig-net/midnight-integration/tree/c9ab0d638532cbb14ff3c330d60a25bb3c8a1c53/packages/integration-tests) generates a fresh `MPC_ROOT_KEY`, prints it during setup and appends it to the `.env` at the root of that repository. For the public networks (preview, preprod, mainnet) the fixed values are published in `@sig-net/midnight` via `getMpcRootPublicKey`, as `0x04…` uncompressed SEC1 hex. Every key entry point (`deriveEvmAddress`, `deriveMidnightResponseKey`, `parseSecp256k1PublicKey`) also accepts NEAR's `secp256k1:<base58>` spelling, the one signet.js and the MPC operators currently publish keys in, and `normaliseSecp256k1PublicKey` converts any spelling to the canonical one.
+Keep one reader for the life of the client and poll through it. Per request it remembers the indexer event it has read up to, so each later poll resumes from that event's block and skips the events it has already read. It also keeps the distinct responses it has read (a post repeated byte for byte is one candidate) with each one's verification outcome, so no response is verified twice, however many invalid posts a third party leaves under your request id. Once a valid response has been read, the verifying getters return it without another scan.
+
+> **mpcRootPublicKey** is the root public key of the MPC network. On a local stack there is no fixed value: the `sig-net/midnight-integration` [integration-test setup](https://github.com/sig-net/midnight-integration/tree/40dbbf173e5bbb156d776f7f0546b3fb79f49342/packages/integration-tests) generates a fresh `MPC_ROOT_KEY`, prints it during setup and appends it to the `.env` at the root of that repository. For the public networks (preview, preprod, mainnet) the fixed values are published in `@sig-net/midnight` via `getMpcRootPublicKey`, as `0x04…` uncompressed SEC1 hex. Every key entry point (`deriveEvmAddress`, `deriveMidnightResponseKey`, `parseSecp256k1PublicKey`) also accepts NEAR's `secp256k1:<base58>` spelling, the one signet.js and the MPC operators currently publish keys in, and `normaliseSecp256k1PublicKey` converts any spelling to the canonical one.
 >
-> **responderContractAddress** is the address of the deployed Signet responder contract. On a local stack the same setup deploys a fresh responder, prints the address as `MIDNIGHT_RESPONDER_CONTRACT_ADDRESS` and appends it to `.env`. For the public networks the addresses are published in `@sig-net/midnight` via `getResponderContractAddress` (placeholders until each deployment lands).
+> **responderContractAddress** is the address of the deployed Signet responder contract. On a local stack the same setup deploys a fresh responder, prints the address as `MIDNIGHT_RESPONDER_CONTRACT_ADDRESS` and appends it to `.env`. For the public networks the addresses are published in `@sig-net/midnight` via `getResponderContractAddress`.
 
 1. Store a signature request and notify the MPC via cross contract call. Build (or overwrite) every part of the transaction your contract enforces in-circuit, calldata above all (see [EVM Type 2 Transactions and ABI Calldata Words](/midnight/integrator-guide#evm-type-2-transactions-and-abi-calldata-words)). Never pass caller input through unchecked:
 
@@ -211,12 +214,18 @@ const expectedSigner = deriveEvmAddress(
 
    **NOTE:** Return `requestId` from this circuit call so the client can use it in the next steps. You can also compute it off-chain with the `calculateRequestId` TS twin. Both give the raw 32 bytes, and the reader methods below take the id as hex, so convert it once with `requestIdHex(requestId)` from `@sig-net/midnight` and pass that value as `requestId` in steps 2 to 4.
 
+   **NOTE:** Never make a request that was already answered. The `Request already outstanding` check above stops a second copy only while the first is still open. When step 5 settles a request, it removes the request from `signBidirectionalEventMap`, so a later copy passes the check. That copy never gets a response, because its transaction already ran or can never run. To try again, make a new request with a new nonce.
+
+   **NOTE:** Never make a request with a nonce that is already used. Its transaction can never run, and the MPC does not report this, so the request stays open forever.
+
 2. Poll the Signet responder for the MPC's signature response. The responder emits each response as a contract event that carries the request id it answers beside the signature. The id is unauthenticated routing data: it scopes the read to your request's posts and proves nothing. The event log is unauthenticated (anyone can post under any id), so use the verifying getter. It only returns a post whose signature recovers to `expectedSigner` over the signing hash of the requested transaction:
 
    ```ts
-   const { verified } = await reader.getVerifiedSignatureRespondedEvent(requestId, expectedSigner);
+   const verified = await reader.getVerifiedSignatureRespondedEvent(requestId, expectedSigner);
    // verified === undefined: no valid response posted yet, poll again.
    ```
+
+   The getter stops at the first valid post. To see why the other posts under your request id were rejected, `reader.getSignatureResponseVerdicts(requestId, expectedSigner)` returns a verdict for each of them.
 
 3. Construct the signed transaction and submit it to the foreign chain. The reader rebuilds the transaction from the request record on your ledger and attaches the verified MPC signature:
 
@@ -239,7 +248,7 @@ const expectedSigner = deriveEvmAddress(
    // undefined: no attestation of that output posted yet, poll again.
    ```
 
-5. Deliver the response and the serialised output to your contract, which checks the output against the posted width and hash, recomputes the attestation digest, verifies the event in-circuit against the response key pinned in Setup step 4, and consumes the request the event names. The digest binds that request id, so consume it from the verified event and never an id taken from elsewhere. The wire event carries `bigR.x` and `s` big-endian and the circuit reads them little-endian, so hand the circuit the flipped record:
+5. Deliver the response and the serialised output to your contract, which checks the output against the posted width and hash, recomputes the attestation digest, requires the posted digest to equal it, verifies the event in-circuit against the response key pinned in Setup step 4, and consumes the request the event names. The digest binds that request id, so consume it from the verified event and never an id taken from elsewhere. The wire event carries `bigR.x` and `s` big-endian and the circuit reads them little-endian, so hand the circuit the flipped record:
 
    ```ts
    const circuitInput = respondBidirectionalEventToCircuitInput(respondBidirectionalEvent);
