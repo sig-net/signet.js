@@ -7,7 +7,6 @@ import {
   KEY_PURPOSES,
   type KeyPurpose,
   LATEST_MPC_KEY_VERSION,
-  MIN_BIDI_KEY_VERSION,
   MIN_MPC_KEY_VERSION,
 } from '@constants'
 import type { BaseChainSignatureContract } from '@contracts/ChainSignatureContract'
@@ -118,14 +117,6 @@ export function assertKeyVersionForPurpose(
 
   if (keyVersion > LATEST_MPC_KEY_VERSION) {
     throw new Error(`key version ${keyVersion} is not supported`)
-  }
-
-  if (
-    (purpose === KEY_PURPOSES.BIDIRECTIONAL ||
-      purpose === KEY_PURPOSES.ATTESTATION) &&
-    keyVersion < MIN_BIDI_KEY_VERSION
-  ) {
-    throw new Error(`key version ${keyVersion}: predates bidirectional keys`)
   }
 
   if (keyVersion < MIN_MPC_KEY_VERSION) {
@@ -279,7 +270,8 @@ export async function verifyRecoveredAddress(
     const { address: expectedAddress } = await evm.deriveAddressAndPublicKey(
       requesterAddress,
       path,
-      keyVersion
+      keyVersion,
+      KEY_PURPOSES.PLAIN
     )
 
     const recoveredAddress = await recoverAddress({

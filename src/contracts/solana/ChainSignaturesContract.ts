@@ -193,11 +193,11 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
     path: string
     predecessor: string
     keyVersion: number
-    purpose?: KeyPurpose
+    purpose: KeyPurpose
   }): Promise<UncompressedPubKeySEC1> {
     return cryptography.derivePublicKeyByPurpose({
       rootPublicKey: await this.getPublicKey(),
-      purpose: args.purpose ?? KEY_PURPOSES.PLAIN,
+      purpose: args.purpose,
       chainId: KDF_CHAIN_IDS.SOLANA,
       keyVersion: args.keyVersion,
       sender: args.predecessor,

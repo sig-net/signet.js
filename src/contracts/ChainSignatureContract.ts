@@ -31,7 +31,7 @@ export abstract class BaseChainSignatureContract {
    * @param args.path - The string path to use derive the key
    * @param args.predecessor - The id/address of the account requesting signature
    * @param args.keyVersion - Key version of the key, which must be 2
-   * @param args.purpose - Purpose of the key, `plain` when left out
+   * @param args.purpose - Purpose of the key
    * @returns Promise resolving to the derived SEC1 uncompressed public key
    */
   abstract getDerivedPublicKey(
@@ -39,7 +39,7 @@ export abstract class BaseChainSignatureContract {
       path: string
       predecessor: string
       keyVersion: number
-      purpose?: KeyPurpose
+      purpose: KeyPurpose
     } & Record<string, unknown>
   ): Promise<UncompressedPubKeySEC1>
 }

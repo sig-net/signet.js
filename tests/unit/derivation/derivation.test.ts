@@ -220,15 +220,23 @@ describe('derivation', () => {
     [
       0,
       KEY_PURPOSES.BIDIRECTIONAL,
-      'key version 0: predates bidirectional keys',
+      `key version 0 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
     ],
     [
       1,
       KEY_PURPOSES.BIDIRECTIONAL,
-      'key version 1: predates bidirectional keys',
+      `key version 1 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
     ],
-    [0, KEY_PURPOSES.ATTESTATION, 'key version 0: predates bidirectional keys'],
-    [1, KEY_PURPOSES.ATTESTATION, 'key version 1: predates bidirectional keys'],
+    [
+      0,
+      KEY_PURPOSES.ATTESTATION,
+      `key version 0 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+    ],
+    [
+      1,
+      KEY_PURPOSES.ATTESTATION,
+      `key version 1 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+    ],
     [3, KEY_PURPOSES.PLAIN, KEY_VERSION_3_ERROR],
     [3, KEY_PURPOSES.BIDIRECTIONAL, KEY_VERSION_3_ERROR],
     [3, KEY_PURPOSES.ATTESTATION, KEY_VERSION_3_ERROR],
@@ -321,8 +329,8 @@ describe('derivation', () => {
   })
 
   it.each([
-    [0, 'key version 0: predates bidirectional keys'],
-    [1, 'key version 1: predates bidirectional keys'],
+    [0, `key version 0 is not supported: ${EARLIER_KEY_VERSION_HINT}`],
+    [1, `key version 1 is not supported: ${EARLIER_KEY_VERSION_HINT}`],
     [3, 'key version 3 is not supported'],
   ] as const)(
     'deriveAttestationPublicKey refuses key version %i',
@@ -342,7 +350,6 @@ describe('derivation', () => {
     expect(constants.MPC_KEY_VERSION_2).toBe(2)
     expect(constants.MIN_MPC_KEY_VERSION).toBe(2)
     expect(constants.LATEST_MPC_KEY_VERSION).toBe(2)
-    expect(constants.MIN_BIDI_KEY_VERSION).toBe(2)
   })
 
   it('keeps the case of a Solana sender', () => {

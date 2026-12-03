@@ -51,8 +51,14 @@ const instructionArgs = (keyVersion: number) => ({
 })
 
 const refusals = [
-  [0, 'key version 0: predates bidirectional keys'],
-  [1, 'key version 1: predates bidirectional keys'],
+  [
+    0,
+    'key version 0 is not supported: this library derives key version 2 only',
+  ],
+  [
+    1,
+    'key version 1 is not supported: this library derives key version 2 only',
+  ],
   [3, 'key version 3 is not supported'],
 ] as const
 
@@ -111,13 +117,15 @@ describe('getDerivedPublicKey by purpose', () => {
     ).resolves.toBe(PLAIN_CHILD_PUBLIC_KEY)
   })
 
-  it('derives the plain key when the purpose is left out', async () => {
+  it('refuses to derive when the purpose is left out', async () => {
     await expect(
       contract().getDerivedPublicKey({
         predecessor: SENDER,
         path: PATH,
         keyVersion: 2,
-      })
-    ).resolves.toBe(PLAIN_CHILD_PUBLIC_KEY)
+      } as unknown as Parameters<
+        ReturnType<typeof contract>['getDerivedPublicKey']
+      >[0])
+    ).rejects.toThrow('key purpose undefined is not supported')
   })
 })

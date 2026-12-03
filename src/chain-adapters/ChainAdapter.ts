@@ -21,14 +21,14 @@ export abstract class ChainAdapter<TransactionRequest, UnsignedTransaction> {
    * @param predecessor - The id/address of the account requesting signature
    * @param path - The string path used to derive the key
    * @param keyVersion - Key version of the key, which must be 2
-   * @param purpose - Purpose of the key, `plain` when left out
+   * @param purpose - Purpose of the key
    * @returns Promise resolving to the derived address and public key
    */
   abstract deriveAddressAndPublicKey(
     predecessor: string,
     path: KeyDerivationPath,
     keyVersion: number,
-    purpose?: KeyPurpose
+    purpose: KeyPurpose
   ): Promise<{
     address: string
     publicKey: string

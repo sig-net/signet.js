@@ -26,7 +26,7 @@ yarn add @sig-net/signet.js
 ## Quick Example (EVM)
 
 ```ts twoslash
-import { chainAdapters, contracts } from '@sig-net/signet.js'
+import { chainAdapters, constants, contracts } from '@sig-net/signet.js'
 import { createPublicClient, http } from 'viem'
 import { mainnet } from 'viem/chains'
 
@@ -52,7 +52,8 @@ const predecessorId = '0xYourEOAOrContract'
 const { address, publicKey } = await evmChain.deriveAddressAndPublicKey(
   predecessorId,
   'any_string',
-  2
+  constants.LATEST_MPC_KEY_VERSION,
+  constants.KEY_PURPOSES.PLAIN
 )
 
 // Check balance
@@ -102,8 +103,8 @@ derives and signs at key version 1.
 - `utils.cryptography.derivePublicKeyByPurpose` derives the key of any purpose and key version.
 - `utils.cryptography.deriveAttestationPublicKey` derives the attestation key of a sender at a
   key version.
-- `getDerivedPublicKey` of a contract and `deriveAddressAndPublicKey` of a chain adapter take an
-  optional `purpose` after the key version, `plain` when it is left out.
+- `getDerivedPublicKey` of a contract and `deriveAddressAndPublicKey` of a chain adapter take
+  the `purpose` after the key version.
 
 ```ts
 import { constants, utils } from '@sig-net/signet.js'

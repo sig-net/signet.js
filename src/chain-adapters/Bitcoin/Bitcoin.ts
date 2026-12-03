@@ -177,7 +177,7 @@ export class Bitcoin extends ChainAdapter<
     predecessor: string,
     path: KeyDerivationPath,
     keyVersion: number,
-    purpose?: KeyPurpose
+    purpose: KeyPurpose
   ): Promise<{ address: string; publicKey: string }> {
     const uncompressedPubKey = await this.contract.getDerivedPublicKey({
       path,

@@ -107,7 +107,7 @@ TypeScript library for multi-chain transactions using Signet MPC (multi-party co
 ### Signing flow (universal across all chains)
 
 ```
-deriveAddressAndPublicKey(predecessor, path, keyVersion, purpose?)
+deriveAddressAndPublicKey(predecessor, path, keyVersion, purpose)
   → prepareTransactionForSigning(request)  → { transaction, hashesToSign }
   → contract.sign({ payload, path, key_version })  → RSVSignature
   → finalizeTransactionSigning({ transaction, rsvSignatures })  → signed tx hex

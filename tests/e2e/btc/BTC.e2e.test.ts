@@ -4,7 +4,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js'
 import * as bitcoin from 'bitcoinjs-lib'
 import { describe, it, expect, beforeAll } from 'vitest'
 
-import { chainAdapters } from '../../../src'
+import { chainAdapters, constants } from '../../../src'
 import {
   NIGIRI_URL,
   DEST_PRIVATE_KEY,
@@ -13,7 +13,7 @@ import {
 } from '../../utils/test-utils'
 
 const MPC_PATH = 'e2e-btc'
-const MPC_KEY_VERSION = 2
+const MPC_KEY_VERSION = constants.LATEST_MPC_KEY_VERSION
 
 describe('BTC E2E broadcast (regtest via Sepolia MPC)', () => {
   const { account, mpcContract } = createSepoliaMpcContract()
@@ -42,7 +42,8 @@ describe('BTC E2E broadcast (regtest via Sepolia MPC)', () => {
     const derived = await btc.deriveAddressAndPublicKey(
       account.address,
       MPC_PATH,
-      MPC_KEY_VERSION
+      MPC_KEY_VERSION,
+      constants.KEY_PURPOSES.PLAIN
     )
     mpcDerivedAddress = derived.address
     mpcPublicKey = derived.publicKey

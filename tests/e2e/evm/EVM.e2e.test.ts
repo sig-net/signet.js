@@ -5,7 +5,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { hardhat } from 'viem/chains'
 import { describe, it, expect } from 'vitest'
 
-import { chainAdapters } from '../../../src'
+import { chainAdapters, constants } from '../../../src'
 import {
   HARDHAT_RPC_URL,
   DEST_PRIVATE_KEY,
@@ -13,7 +13,7 @@ import {
 } from '../../utils/test-utils'
 
 const MPC_PATH = 'e2e-test'
-const MPC_KEY_VERSION = 2
+const MPC_KEY_VERSION = constants.LATEST_MPC_KEY_VERSION
 const SEND_AMOUNT = parseEther('0.001')
 
 describe('EVM E2E broadcast (MPC on Sepolia, broadcast on local hardhat)', () => {
@@ -34,7 +34,8 @@ describe('EVM E2E broadcast (MPC on Sepolia, broadcast on local hardhat)', () =>
     const { address: mpcDerivedAddress } = await evm.deriveAddressAndPublicKey(
       account.address,
       MPC_PATH,
-      MPC_KEY_VERSION
+      MPC_KEY_VERSION,
+      constants.KEY_PURPOSES.PLAIN
     )
 
     await localPublicClient.request({
