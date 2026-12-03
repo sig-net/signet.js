@@ -95,9 +95,9 @@ purpose:
 - `system`: a key of a path alone, with no sender.
 
 Key version 2 puts the purpose in the derivation path, so two purposes never share a key, even
-for the same sender and path. Plain signing takes key version 2, or key version 1, which is
-deprecated and logs a warning. This SDK requires key version 2 for bidirectional requests and
-attestation keys: any other key version throws.
+for the same sender and path. This SDK derives and signs at key version 2 only, for every
+purpose: any other key version throws. `@sig-net/signet.js` 0.6.x is the last release that
+derives and signs at key version 1.
 
 - `utils.cryptography.derivePublicKeyByPurpose` derives the key of any purpose and key version.
 - `utils.cryptography.deriveAttestationPublicKey` derives the attestation key of a sender at a

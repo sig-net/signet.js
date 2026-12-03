@@ -38,11 +38,11 @@ export const KDF_CHAIN_IDS = {
   [CHAINS.CANTON]: 'canton:global',
 } as const
 
-/** Key version whose derivation path names no purpose, deprecated. */
-export const LEGACY_MPC_KEY_VERSION_1 = 1
-
 /** Key version whose derivation path names the key's purpose. */
 export const MPC_KEY_VERSION_2 = 2
+
+/** The lowest key version this library derives. */
+export const MIN_MPC_KEY_VERSION = MPC_KEY_VERSION_2
 
 /** The highest key version this library derives. */
 export const LATEST_MPC_KEY_VERSION = MPC_KEY_VERSION_2

@@ -11,6 +11,9 @@ const ROOT_PUBLIC_KEY =
 
 const REQUEST_SENT = 'request sent'
 
+const EARLIER_KEY_VERSION_HINT =
+  'this library derives key version 2 only, and @sig-net/signet.js 0.6.x is the last release that derives and signs at key version 1'
+
 interface SignUnderTest {
   sign: (keyVersion: number) => Promise<unknown>
   /** The public methods that build or send the same request without `sign`. */
@@ -106,7 +109,18 @@ afterEach(() => {
 describe('sign key version', () => {
   it.each(
     CONTRACTS.flatMap(([name, build]) => [
-      [name, 0, 'key version 0 is not supported', build] as const,
+      [
+        name,
+        0,
+        `key version 0 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+        build,
+      ] as const,
+      [
+        name,
+        1,
+        `key version 1 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+        build,
+      ] as const,
       [name, 3, 'key version 3 is not supported', build] as const,
     ])
   )(
@@ -120,7 +134,18 @@ describe('sign key version', () => {
 
   it.each(
     CONTRACTS.flatMap(([name, build]) => [
-      [name, 0, 'key version 0 is not supported', build] as const,
+      [
+        name,
+        0,
+        `key version 0 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+        build,
+      ] as const,
+      [
+        name,
+        1,
+        `key version 1 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+        build,
+      ] as const,
       [name, 3, 'key version 3 is not supported', build] as const,
     ])
   )(
@@ -135,29 +160,9 @@ describe('sign key version', () => {
     }
   )
 
-  it.each(CONTRACTS)(
-    '%s sign sends key version 2 without a warning',
-    async (_name, build) => {
-      const contract = build(await load())
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-      await expect(contract.sign(2)).rejects.toThrow(REQUEST_SENT)
-      expect(contract.request).toHaveBeenCalledTimes(1)
-      expect(warn).not.toHaveBeenCalled()
-    }
-  )
-
-  it.each(CONTRACTS)(
-    '%s sign sends key version 1 and warns once per process',
-    async (_name, build) => {
-      const contract = build(await load())
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-      await expect(contract.sign(1)).rejects.toThrow(REQUEST_SENT)
-      await expect(contract.sign(1)).rejects.toThrow(REQUEST_SENT)
-      expect(contract.request).toHaveBeenCalledTimes(2)
-      expect(warn).toHaveBeenCalledTimes(1)
-      expect(warn).toHaveBeenCalledWith(
-        'key version 1 is deprecated for new accounts: an existing account keeps its own key version, because key version 2 derives a different address'
-      )
-    }
-  )
+  it.each(CONTRACTS)('%s sign sends key version 2', async (_name, build) => {
+    const contract = build(await load())
+    await expect(contract.sign(2)).rejects.toThrow(REQUEST_SENT)
+    expect(contract.request).toHaveBeenCalledTimes(1)
+  })
 })

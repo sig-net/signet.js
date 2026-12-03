@@ -17,7 +17,7 @@ import {
 } from '../../utils/test-utils'
 
 const MPC_PATH = 'e2e-cosmos'
-const MPC_KEY_VERSION = 1
+const MPC_KEY_VERSION = 2
 const SEND_AMOUNT = '1000'
 
 // Pre-funded test account from docker/cosmos/Dockerfile

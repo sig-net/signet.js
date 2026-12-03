@@ -306,7 +306,6 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       args.key_version,
       KEY_PURPOSES.PLAIN
     )
-    cryptography.warnIfKeyVersion1(args.key_version)
 
     const request: SignRequest = {
       payload: bytesToHex(new Uint8Array(args.payload)),

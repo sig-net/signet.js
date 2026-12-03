@@ -13,7 +13,7 @@ import {
 } from '../../utils/test-utils'
 
 const MPC_PATH = 'e2e-test'
-const MPC_KEY_VERSION = 1
+const MPC_KEY_VERSION = 2
 const SEND_AMOUNT = parseEther('0.001')
 
 describe('EVM E2E broadcast (MPC on Sepolia, broadcast on local hardhat)', () => {

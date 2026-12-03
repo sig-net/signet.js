@@ -13,7 +13,7 @@ import {
 } from '../../utils/test-utils'
 
 const MPC_PATH = 'e2e-btc'
-const MPC_KEY_VERSION = 1
+const MPC_KEY_VERSION = 2
 
 describe('BTC E2E broadcast (regtest via Sepolia MPC)', () => {
   const { account, mpcContract } = createSepoliaMpcContract()

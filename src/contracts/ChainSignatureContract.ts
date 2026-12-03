@@ -6,7 +6,7 @@ export interface SignArgs {
   payload: number[]
   /** The derivation path for key generation */
   path: string
-  /** Key version of the signing key: 2, or 1 which is deprecated */
+  /** Key version of the signing key, which must be 2 */
   key_version: number
 }
 
@@ -30,7 +30,7 @@ export abstract class BaseChainSignatureContract {
    * @param args - Arguments for key derivation
    * @param args.path - The string path to use derive the key
    * @param args.predecessor - The id/address of the account requesting signature
-   * @param args.keyVersion - Key version of the key: 2, or 1 which is deprecated and derives `plain` keys only
+   * @param args.keyVersion - Key version of the key, which must be 2
    * @param args.purpose - Purpose of the key, `plain` when left out
    * @returns Promise resolving to the derived SEC1 uncompressed public key
    */

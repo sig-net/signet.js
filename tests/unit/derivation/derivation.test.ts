@@ -1,10 +1,13 @@
 import { keccak256 } from 'viem'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { constants, utils, type UncompressedPubKeySEC1 } from '../../../src'
 
 const { cryptography } = utils
 const { KEY_PURPOSES } = constants
+
+const EARLIER_KEY_VERSION_HINT =
+  'this library derives key version 2 only, and @sig-net/signet.js 0.6.x is the last release that derives and signs at key version 1'
 
 // Copied from the vectors computed by the MPC's `derive_epsilon` at sig-net/mpc b8a1744e (probe v2-vectors).
 const ROOT_PUBLIC_KEY: UncompressedPubKeySEC1 =
@@ -80,39 +83,6 @@ const VECTORS: Vector[] = [
       '049e5c785cda86ee164fd67e0d6a3c58de09c1b7edbd593545e44749f7fa269dc62cba351ce387677ad3c83f7f81019f39467613704c222679c22f3188f0d660f2',
   },
   {
-    chain: 'solana',
-    keyVersion: 1,
-    purpose: 'plain',
-    caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-    sender: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
-    path: "m/44'/60'/0'/0/0",
-    epsilon: 'd2826c334647fee2c17b1be8ac2b0e8c85cfe3a331e5f2e1d2d49b2a42f10bb7',
-    childPublicKey:
-      '049f3131476cb76b58769129f05226dd78b8114961bd3c408c4dc6cd357c90700342bd4410169932ba543b86255fbf833c3931dd53e30e48fc45c76f48a9ce6f21',
-  },
-  {
-    chain: 'solana',
-    keyVersion: 1,
-    purpose: 'system',
-    caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-    sender: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
-    path: "m/44'/60'/0'/0/0",
-    epsilon: 'bd66df2f35a88b9052e498bb490ea90bf6d74324d7252ea5410f95a8d95272af',
-    childPublicKey:
-      '0492090f23391eced4a7b17453cc28d50dc98ae15e8478d03f40766d6875719726ba11315cdae96a35e72a2eb955be32311f632d73da9f786311646a1661b97ebf',
-  },
-  {
-    chain: 'solana',
-    keyVersion: 1,
-    purpose: 'plain-empty-path',
-    caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-    sender: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
-    path: '',
-    epsilon: 'f6b85a37d6a4275813fd760cbf760e7904c235d312e1c6943637bd2c004da123',
-    childPublicKey:
-      '043ec83b787e0d3300546f423799e32144ba1fe58cd8fb323d7dba6933494e99805150c4a87af8f39393d45cd6a162ea9939bc0f791e98ea83b07d468492091911',
-  },
-  {
     chain: 'ethereum',
     keyVersion: 2,
     purpose: 'plain',
@@ -166,39 +136,6 @@ const VECTORS: Vector[] = [
     epsilon: 'bfa1145d8fa2e803eedfb0f632c342b37e20c376a049ebc086ca985f68f3324c',
     childPublicKey:
       '04c78aad858005bd6e343a1944910e14a500e32d5e9deb3bed12d95b550e263447f1489bb4d87cd0ce44b06a5e9a1f7ca7f0ddfdaf980ce0e5c3b27355b9362e28',
-  },
-  {
-    chain: 'ethereum',
-    keyVersion: 1,
-    purpose: 'plain',
-    caip2: 'eip155:1',
-    sender: '0x1111111111111111111111111111111111111111',
-    path: 'eth-path',
-    epsilon: '1acf8f206b963bb1df19f65fd8df0ee97eb2fb07235791ca303d07f0d8e16e20',
-    childPublicKey:
-      '04dff01d3b9c1dc5f80469463a1d2c8c1f51ec4534d82cc48fb8d6782708dabbbe83ae7c91613b8d82bbc265138e676ec71b7f157390c55d0bac63ce87d7d572e6',
-  },
-  {
-    chain: 'ethereum',
-    keyVersion: 1,
-    purpose: 'system',
-    caip2: 'eip155:1',
-    sender: '0x1111111111111111111111111111111111111111',
-    path: 'eth-path',
-    epsilon: 'db259a96ea962756e03dadb7f14adc5cdd52f682e6157ac17a5d327f1eed050e',
-    childPublicKey:
-      '048a33ea4c1f067efd9321065a7752210aadf9b84929e977f5300bb3deb71d49723eabe20337ab365f70857f680f828e6aaa62b80b1d719baca4aea7c500bd41f4',
-  },
-  {
-    chain: 'ethereum',
-    keyVersion: 1,
-    purpose: 'plain-empty-path',
-    caip2: 'eip155:1',
-    sender: '0x1111111111111111111111111111111111111111',
-    path: '',
-    epsilon: '9d629f0284734a3a5a58922ba9bc9960406d8dc2cc0c06edf865b223c277becd',
-    childPublicKey:
-      '04c33ec01c8b85de7a2bb83228e39d770ba889d50d54f31dad229703ad3883a48acde8c4dc3008ed669dcd5d19227446c66cc8cd0e3b0d73dccc95276a9e4918ac',
   },
 ]
 
@@ -296,8 +233,26 @@ describe('derivation', () => {
     [3, KEY_PURPOSES.BIDIRECTIONAL, KEY_VERSION_3_ERROR],
     [3, KEY_PURPOSES.ATTESTATION, KEY_VERSION_3_ERROR],
     [3, KEY_PURPOSES.SYSTEM, KEY_VERSION_3_ERROR],
-    [0, KEY_PURPOSES.PLAIN, 'key version 0 is not supported'],
-    [0, KEY_PURPOSES.SYSTEM, 'key version 0 is not supported'],
+    [
+      0,
+      KEY_PURPOSES.PLAIN,
+      `key version 0 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+    ],
+    [
+      1,
+      KEY_PURPOSES.PLAIN,
+      `key version 1 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+    ],
+    [
+      0,
+      KEY_PURPOSES.SYSTEM,
+      `key version 0 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+    ],
+    [
+      1,
+      KEY_PURPOSES.SYSTEM,
+      `key version 1 is not supported: ${EARLIER_KEY_VERSION_HINT}`,
+    ],
   ] as const
 
   // EIP-55 spelling of an address with letters, which the MPC renders in lowercase.
@@ -319,11 +274,6 @@ describe('derivation', () => {
       2,
       KEY_PURPOSES.ATTESTATION,
       `sig.network derivation:2:attestation:eip155:1:${LOWERCASE_SENDER}`,
-    ],
-    [
-      1,
-      KEY_PURPOSES.PLAIN,
-      `sig.network v2.0.0 epsilon derivation:eip155:1:${LOWERCASE_SENDER}:eth-path`,
     ],
   ] as const)(
     'buildDerivationPath lowercases an Ethereum sender at key version %i for %s',
@@ -389,8 +339,8 @@ describe('derivation', () => {
   )
 
   it('names the key versions as the MPC does', () => {
-    expect(constants.LEGACY_MPC_KEY_VERSION_1).toBe(1)
     expect(constants.MPC_KEY_VERSION_2).toBe(2)
+    expect(constants.MIN_MPC_KEY_VERSION).toBe(2)
     expect(constants.LATEST_MPC_KEY_VERSION).toBe(2)
     expect(constants.MIN_BIDI_KEY_VERSION).toBe(2)
   })
@@ -496,32 +446,5 @@ describe('derivation', () => {
         path: 'eth-path',
       })
     ).toThrow('Invalid chain ID')
-  })
-
-  it('warns once per process about key version 1', async () => {
-    vi.resetModules()
-    const fresh = await import('../../../src')
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-
-    fresh.utils.cryptography.deriveChildPublicKey(
-      ROOT_PUBLIC_KEY,
-      '0x1111111111111111111111111111111111111111',
-      'eth-path',
-      'eip155:1',
-      1
-    )
-    fresh.utils.cryptography.deriveChildPublicKey(
-      ROOT_PUBLIC_KEY,
-      '0x1111111111111111111111111111111111111111',
-      '',
-      'eip155:1',
-      1
-    )
-
-    expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn).toHaveBeenCalledWith(
-      'key version 1 is deprecated for new accounts: an existing account keeps its own key version, because key version 2 derives a different address'
-    )
-    warn.mockRestore()
   })
 })

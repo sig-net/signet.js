@@ -20,7 +20,7 @@ export abstract class ChainAdapter<TransactionRequest, UnsignedTransaction> {
    *
    * @param predecessor - The id/address of the account requesting signature
    * @param path - The string path used to derive the key
-   * @param keyVersion - Key version of the key: 2, or 1 which is deprecated and derives `plain` keys only
+   * @param keyVersion - Key version of the key, which must be 2
    * @param purpose - Purpose of the key, `plain` when left out
    * @returns Promise resolving to the derived address and public key
    */

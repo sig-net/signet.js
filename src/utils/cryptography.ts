@@ -7,9 +7,8 @@ import {
   KEY_PURPOSES,
   type KeyPurpose,
   LATEST_MPC_KEY_VERSION,
-  LEGACY_MPC_KEY_VERSION_1,
   MIN_BIDI_KEY_VERSION,
-  MPC_KEY_VERSION_2,
+  MIN_MPC_KEY_VERSION,
 } from '@constants'
 import type { BaseChainSignatureContract } from '@contracts/ChainSignatureContract'
 import {
@@ -95,14 +94,10 @@ export const normalizeToUncompressedPubKey = (
   )
 }
 
-const KEY_VERSION_1_DERIVATION_PREFIX = 'sig.network v2.0.0 epsilon derivation'
-const KEY_VERSION_2_DERIVATION_PREFIX = 'sig.network derivation'
-const KEY_VERSION_1_SYSTEM_SENDER = '%admin#'
+const DERIVATION_PREFIX = 'sig.network derivation'
 
-const KEY_VERSION_1_WARNING =
-  'key version 1 is deprecated for new accounts: an existing account keeps its own key version, because key version 2 derives a different address'
-
-let keyVersion1WarningShown = false
+const EARLIER_KEY_VERSION_HINT =
+  'this library derives key version 2 only, and @sig-net/signet.js 0.6.x is the last release that derives and signs at key version 1'
 
 const KEY_PURPOSE_VALUES: readonly string[] = Object.values(KEY_PURPOSES)
 
@@ -133,18 +128,10 @@ export function assertKeyVersionForPurpose(
     throw new Error(`key version ${keyVersion}: predates bidirectional keys`)
   }
 
-  if (keyVersion < LEGACY_MPC_KEY_VERSION_1) {
-    throw new Error(`key version ${keyVersion} is not supported`)
-  }
-}
-
-/**
- * Logs the key version 1 deprecation warning, once per process.
- */
-export function warnIfKeyVersion1(keyVersion: number): void {
-  if (keyVersion === LEGACY_MPC_KEY_VERSION_1 && !keyVersion1WarningShown) {
-    keyVersion1WarningShown = true
-    console.warn(KEY_VERSION_1_WARNING)
+  if (keyVersion < MIN_MPC_KEY_VERSION) {
+    throw new Error(
+      `key version ${keyVersion} is not supported: ${EARLIER_KEY_VERSION_HINT}`
+    )
   }
 }
 
@@ -164,35 +151,18 @@ export function buildDerivationPath(args: {
     chainId === KDF_CHAIN_IDS.ETHEREUM ? args.sender.toLowerCase() : args.sender
   assertKeyVersionForPurpose(keyVersion, purpose)
 
-  if (keyVersion === MPC_KEY_VERSION_2) {
-    const prefix = `${KEY_VERSION_2_DERIVATION_PREFIX}:${keyVersion}:${purpose}:${chainId}`
-    switch (purpose) {
-      case KEY_PURPOSES.PLAIN:
-      case KEY_PURPOSES.BIDIRECTIONAL:
-        return `${prefix}:${sender}:${path}`
-      case KEY_PURPOSES.ATTESTATION:
-        return `${prefix}:${sender}`
-      case KEY_PURPOSES.SYSTEM:
-        return `${prefix}:${path}`
-      default:
-        throw new Error(`key purpose ${String(purpose)} is not supported`)
-    }
+  const prefix = `${DERIVATION_PREFIX}:${keyVersion}:${purpose}:${chainId}`
+  switch (purpose) {
+    case KEY_PURPOSES.PLAIN:
+    case KEY_PURPOSES.BIDIRECTIONAL:
+      return `${prefix}:${sender}:${path}`
+    case KEY_PURPOSES.ATTESTATION:
+      return `${prefix}:${sender}`
+    case KEY_PURPOSES.SYSTEM:
+      return `${prefix}:${path}`
+    default:
+      throw new Error(`key purpose ${String(purpose)} is not supported`)
   }
-
-  if (keyVersion === LEGACY_MPC_KEY_VERSION_1) {
-    switch (purpose) {
-      case KEY_PURPOSES.PLAIN:
-        return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${sender}:${path}`
-      case KEY_PURPOSES.SYSTEM:
-        return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${KEY_VERSION_1_SYSTEM_SENDER}:${path}`
-      default:
-        throw new Error(
-          `key version ${keyVersion}: predates bidirectional keys`
-        )
-    }
-  }
-
-  throw new Error(`key version ${String(keyVersion)} is not supported`)
 }
 
 /**
@@ -220,8 +190,6 @@ export function derivePublicKeyByPurpose(args: {
     path,
   })
 
-  warnIfKeyVersion1(keyVersion)
-
   const scalarHex = keccak256(new TextEncoder().encode(derivationPath)).slice(2)
 
   const rootPoint = secp256k1.Point.fromHex(rootPublicKey)
@@ -232,13 +200,13 @@ export function derivePublicKeyByPurpose(args: {
 }
 
 /**
- * Derives the `plain` key of a sender and path, at key version 2, or 1 which is deprecated.
+ * Derives the `plain` key of a sender and path.
  *
  * @param rootUncompressedPubKeySEC1 - The root public key in uncompressed SEC1 format (e.g. 04 || x || y)
  * @param predecessorId - The address of the account calling the signer contract (e.g EOA or Contract Address)
  * @param path - Derivation path suffix (defaults to empty string)
  * @param chainId - CAIP-2 identifier of the chain the request comes from
- * @param keyVersion - Key version, 2 or 1
+ * @param keyVersion - Key version, which must be 2
  * @returns The derived child public key in uncompressed SEC1 format (04 || x || y)
  */
 export function deriveChildPublicKey(
