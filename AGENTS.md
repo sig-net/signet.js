@@ -107,7 +107,7 @@ TypeScript library for multi-chain transactions using Signet MPC (multi-party co
 ### Signing flow (universal across all chains)
 
 ```
-deriveAddressAndPublicKey(predecessor, path, keyVersion)
+deriveAddressAndPublicKey(predecessor, path, keyVersion, purpose)
   → prepareTransactionForSigning(request)  → { transaction, hashesToSign }
   → contract.sign({ payload, path, key_version })  → RSVSignature
   → finalizeTransactionSigning({ transaction, rsvSignatures })  → signed tx hex
@@ -202,6 +202,6 @@ to npm.
 
 ## CI
 
-- `checks.yaml` — on PRs and pushes to main (and called by deploy): 4 parallel jobs after the `check` gate (format, lint, typecheck, build, compat): `test-evm`, `test-btc`, `test-cosmos`. E2E and integration tests are not in CI.
+- `checks.yaml` — on PRs and pushes to main (and called by deploy). The `check` gate runs, in order: `yarn install --immutable`, `yarn format --check`, `yarn lint`, `yarn typecheck`, `yarn build`, `yarn test:compat`, `yarn test:solana:unit`, `yarn test:derivation`. After it, 3 parallel jobs: `test-evm`, `test-btc`, `test-cosmos`. E2E and integration tests are not in CI.
 - `deploy.yaml` — on `vX.Y.Z` tag push (rc tags excluded): runs the full checks suite, then builds and publishes to npm with `yarn npm publish --provenance` via OIDC trusted publishing.
 - `docs.yaml` — on version tag push (`v*.*.*`, which also matches `vX.Y.Z-rc*` for testing) and manual `workflow_dispatch`: builds the vocs docs as a static site and deploys it to GitHub Pages. Never runs on plain branch pushes.

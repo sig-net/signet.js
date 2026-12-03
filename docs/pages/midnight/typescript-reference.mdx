@@ -1,4 +1,4 @@
-{/* Generated from sig-net/midnight-integration packages/signet-midnight/src at c9ab0d638532cbb14ff3c330d60a25bb3c8a1c53 by docs/scripts/import-midnight-docs.mjs. Edit the TSDoc comments there. */}
+{/* Generated from sig-net/midnight-integration packages/signet-midnight/src at 40dbbf173e5bbb156d776f7f0546b3fb79f49342 by docs/scripts/import-midnight-docs.mjs. Edit the TSDoc comments there. */}
 
 # TypeScript Reference
 
@@ -306,35 +306,6 @@ its `chain-ethereum/src/rpc.rs`):
 function evmTraceOutputFromCallFrame(frame: JsonValue): EvmTraceOutput
 ```
 
-### `evmTraceOutputFromTronReceipt`
-
-The `EvmTraceOutput` of a solidified Tron receipt, the JSON body of
-`/walletsolidity/gettransactioninfobyid`, read exactly as the MPC reads it
-(`TronReceipt::execution_outcome` in its `chain-tron/src/types.rs`). The
-Tron twin of `evmTraceOutputFromCallFrame`: pass the result to
-`executedEvmRespondOutput` with the request's output schema and
-`isEvmContractCall(assembleCalldata(request.txParams.calldata))` to rebuild
-the exact output the MPC attests for the executed call.
-
-- The receipt must be a JSON object with a string `id` (a pending
-  transaction answers `{}`).
-- Its verdict is the top-level `result`, else `receipt.result`: `SUCCESS`
-  (or Tron's `SUCESS`) reads on; a failure member (`REVERT`,
-  `OUT_OF_ENERGY`, ...) refuses, as the MPC attests `failed` over an empty
-  output instead; any other value refuses as unclassifiable.
-- Every `contractResult` element must be hex (`0x` optional). The first
-  element is the top call's return data, `EvmTraceOutputKind.Output`
-  (an empty string is empty return data). An absent or empty
-  `contractResult` is `EvmTraceOutputKind.NoReturnData`.
-
-- **param** `receipt`: The JSON body of `/walletsolidity/gettransactioninfobyid`.
-- **returns**: The receipt's return data, for `executedEvmRespondOutput`.
-- **throws**: If the receipt is not an object, has no `id`, reports a failed or unclassifiable result, or carries a `contractResult` that is not an array of hex strings.
-
-```ts
-function evmTraceOutputFromTronReceipt(receipt: JsonValue): EvmTraceOutput
-```
-
 ### `canonicalSchemaText`
 
 The canonical text of an output schema: `JSON.stringify` of its fields
@@ -476,11 +447,12 @@ const SELECTOR_BYTES = 4;
 
 ### `SIGNET_DEFAULT_KEY_VERSION`
 
-Default MPC key version (`keyVersion` field value). `constructSignBidirectionalEventV1`
-requires `keyVersion >= 1`.
+The MPC signing key version (`keyVersion` field value), the only one the MPC
+serves bidirectional requests at: `constructSignBidirectionalEventV1`
+requires exactly this value.
 
 ```ts
-const SIGNET_DEFAULT_KEY_VERSION = 1n;
+const SIGNET_DEFAULT_KEY_VERSION = 2n;
 ```
 
 ### `asciiPadded`
@@ -602,15 +574,20 @@ function getMpcOutputCacheUrl(networkId: DeployedNetwork): string
 
 ## `epsilon-derivation.ts`
 
-### `EPSILON_DERIVATION_PREFIX`
+### `KeyPurpose`
 
-Domain prefix of the sig-net v2.0.0 epsilon derivation scheme. The full
-derivation string is `<prefix>:midnight:mainnet:<requester>:<path>`
-(colon-separated), matching `caip2_derivation_path` in the MPC's
-`signet-crypto/src/kdf.rs`.
+The purpose segment of a derivation string
+`sig.network derivation:<keyVersion>:<purpose>:<caip2>:<fields>`, which the
+MPC (`signet-crypto/src/kdf.rs`) separates keys by: each purpose derives a
+disjoint key set from the same root.
 
 ```ts
-const EPSILON_DERIVATION_PREFIX = "sig.network v2.0.0 epsilon derivation";
+enum KeyPurpose {
+  /** Signs a contract's requested transactions. Fields: `<requester>:<path>`. */
+  Bidirectional = "bidirectional",
+  /** Signs the MPC's responses to one contract. Fields: `<requester>`. */
+  Attestation = "attestation",
+}
 ```
 
 ### `MIDNIGHT_CAIP2_ID`
@@ -624,26 +601,10 @@ network a contract is deployed on.
 const MIDNIGHT_CAIP2_ID = "midnight:mainnet";
 ```
 
-### `MIDNIGHT_RESPOND_BIDIRECTIONAL_PATH`
-
-The FIXED derivation path of the MPC's respond-bidirectional RESPONSE key
-for Midnight client contracts. It enters the derivation string verbatim,
-mirroring the real MPC's per-chain `<chain> response key` convention
-(sig-net/mpc chain-signatures/node/src/respond_bidirectional.rs). The
-response key is derived PER CLIENT CONTRACT from (the client contract's
-own address, this path): it is not the MPC root key and not the key that
-signs the requested transaction. Client contracts store the key itself
-with a one-shot `initialise` circuit after deploy and verify
-RespondBidirectionalEvents against it.
-
-```ts
-const MIDNIGHT_RESPOND_BIDIRECTIONAL_PATH = "midnight response key";
-```
-
 ### `SignBidirectionalEventKeySelector`
 
-The two fields of a request record that, with the root key of its
-`keyVersion`, select its request signing key. The record's tx-params
+The two fields of a request record that, with the MPC root key, select
+its request signing key. The record's tx-params
 decomposition plays no part, so a record over any decomposition satisfies
 it.
 
@@ -654,11 +615,10 @@ type SignBidirectionalEventKeySelector = Pick<SignBidirectionalEvent, "sender" |
 ### `deriveMidnightRequestSigningKey`
 
 Derive the REQUEST SIGNING key: the public key the MPC network signs a
-Midnight contract's requested transactions with, using the sig-net v2.0.0
-epsilon scheme:
-`epsilon = keccak256("<prefix>:midnight:mainnet:<requester>:<path>")` and
-`derivedPubKey = mpcRootPubKey + epsilon * G` on secp256k1. The MPC
-treats `path` as an opaque string. For a request record already in hand,
+Midnight contract's requested transactions with,
+`mpcRootPubKey + epsilon * G` on secp256k1 with the epsilon of
+`deriveBidirectionalEpsilon`. The MPC treats `path` as an opaque
+string. For a request record already in hand,
 `deriveSignBidirectionalEventSigningKey` renders the two record
 fields itself.
 
@@ -702,7 +662,7 @@ rendering of the record into the derivation string: the requester is the
 record's `sender`, and the path is the lowercase hex of its FULL 32
 `path` bytes.
 
-- **param** `mpcSecp256k1PublicKey`: The MPC root secp256k1 public key of the record's `keyVersion`, in any spelling `parseSecp256k1PublicKey` accepts (SEC1 hex or NEAR `secp256k1:<base58>`).
+- **param** `mpcSecp256k1PublicKey`: The MPC root secp256k1 public key, in any spelling `parseSecp256k1PublicKey` accepts (SEC1 hex or NEAR `secp256k1:<base58>`).
 - **param** `request`: The on-ledger request record, or its `sender` and `path`.
 - **returns**: The request signing public key as a Compact-runtime `Secp256k1Point`.
 
@@ -720,7 +680,7 @@ key (see `deriveSignBidirectionalEventSigningKey`): the signer a
 signature response (SignatureRespondedEvent) to that request must recover
 to.
 
-- **param** `mpcSecp256k1PublicKey`: The MPC root secp256k1 public key of the record's `keyVersion`, in any spelling `parseSecp256k1PublicKey` accepts (SEC1 hex or NEAR `secp256k1:<base58>`).
+- **param** `mpcSecp256k1PublicKey`: The MPC root secp256k1 public key, in any spelling `parseSecp256k1PublicKey` accepts (SEC1 hex or NEAR `secp256k1:<base58>`).
 - **param** `request`: The on-ledger request record, or its `sender` and `path`.
 - **returns**: The derived EVM address as a 0x-prefixed EIP-55 checksummed string.
 
@@ -731,28 +691,43 @@ function deriveSignBidirectionalEventSignerEvmAddress(
 ): string
 ```
 
-### `deriveEpsilon`
+### `deriveBidirectionalEpsilon`
 
-The epsilon scalar of the sig-net v2.0.0 derivation scheme:
-`keccak256("<prefix>:midnight:mainnet:<requester>:<path>")` reduced mod
-the secp256k1 curve order, the chain id fixed to
-`MIDNIGHT_CAIP2_ID`. Child keys are `root + epsilon` (secret side) and
-`rootPubKey + epsilon * G` (public side).
+The epsilon scalar of a `KeyPurpose.Bidirectional` key:
+`keccak256("sig.network derivation:2:bidirectional:midnight:mainnet:<requester>:<path>")`
+reduced mod the secp256k1 curve order, the key version taken from
+`SIGNET_DEFAULT_KEY_VERSION`. Child keys are `root + epsilon` (secret
+side) and `rootPubKey + epsilon * G` (public side).
 
 - **param** `requester`: The requester component of the derivation string, verbatim (no normalisation: callers must agree on the exact rendering).
-- **param** `path`: The derivation path string.
+- **param** `path`: The derivation path string, verbatim.
 - **returns**: The epsilon scalar, in `[0, n)`.
 
 ```ts
-function deriveEpsilon(requester: string, path: string): bigint
+function deriveBidirectionalEpsilon(requester: string, path: string): bigint
+```
+
+### `deriveAttestationEpsilon`
+
+The epsilon scalar of a contract's `KeyPurpose.Attestation` key:
+`keccak256("sig.network derivation:2:attestation:midnight:mainnet:<requester>")`
+reduced mod the secp256k1 curve order, the key version taken from
+`SIGNET_DEFAULT_KEY_VERSION`.
+
+- **param** `requester`: The requester component of the derivation string, verbatim (no normalisation: callers must agree on the exact rendering).
+- **returns**: The epsilon scalar, in `[0, n)`.
+
+```ts
+function deriveAttestationEpsilon(requester: string): bigint
 ```
 
 ### `deriveMidnightResponseKey`
 
 Derive the MPC's respond-bidirectional RESPONSE key for one client
 contract, public side: what the client pins via its `initialise` circuit
-and what response verification checks against. See
-`MIDNIGHT_RESPOND_BIDIRECTIONAL_PATH` for the scheme.
+and what response verification checks against. It is the key the MPC
+calls the contract's attestation key, one per contract with no path
+(`deriveAttestationEpsilon`).
 
 - **param** `mpcSecp256k1PublicKey`: The MPC root secp256k1 public key, in any spelling `parseSecp256k1PublicKey` accepts (SEC1 hex or NEAR `secp256k1:<base58>`).
 - **param** `clientContractAddress`: The client contract's Midnight address (`0x` prefix optional, case-insensitive).
@@ -883,13 +858,14 @@ MPC-style read: parse the signet request index out of raw contract state
 by its caller-supplied field position. A contract chooses its own layout, so
 the caller must know where the field sits.
 
-Records are decoded, not verified against the ids they are filed under:
-`lookupSignetRequestAt` is the verified lookup.
+Records are decoded, not verified against the ids they are filed under
+or the contract they are read from: `lookupSignetRequestAt` is the
+verified lookup.
 
 - **param** `raw`: Raw contract state, e.g. a decoded `queryContractState(address)` read's `data` from the indexer or `ctx.currentQueryContext.state` from the simulator.
 - **param** `requestsIndexPath`: Resolved ledger-tree path of the request index.
 - **returns**: The decoded `SignetRequestsLedger`.
-- **throws**: If the field is missing, has the wrong state-value shape, or a record is not a decodable evmType2 or Tron request record.
+- **throws**: If the field is missing, has the wrong state-value shape, or a record is not a decodable evmType2 request record.
 
 ```ts
 function readSignetRequestsLedgerFromState(
@@ -903,93 +879,66 @@ function readSignetRequestsLedgerFromState(
 Look up ONE request by id in a contract's request index at an arbitrary
 ledger field: the single-record sibling of
 `readSignetRequestsLedgerFromState` and the discovery primitive of
-the event-based feed. The recompute-and-drop gate: the decode never sees
-the id, so the final recompute is the only thing binding a record's
-contents to the key it was filed under, and a mismatch (a spoofed or
-wrongly filed record) is dropped. Every non-membership case returns
-`undefined` rather than throwing, and the caller MUST drop such a pointer.
+the event-based feed. Two gates authenticate the record, and a record
+failing either is dropped. The sender gate: `sender` is data the storing
+contract chose, and it names the contract whose keys the MPC derives, so a
+record is genuine only when its `sender` is the contract it was read from.
+The id gate: the decode never sees the id, so recomputing it is the only
+thing binding a record's contents to the key it was filed under. Every
+non-membership case returns `undefined` rather than throwing, and the
+caller MUST drop such a pointer.
 
 - **param** `raw`: Raw contract state, e.g. a decoded `queryContractState(address)` read's `data`.
+- **param** `contractAddress`: Address of the contract `raw` was read from, as passed to `queryContractState` (hex, `0x` prefix optional, any case).
 - **param** `requestsPath`: Resolved ledger-tree path of the request index in `raw`, as the notification carries it.
 - **param** `requestId`: The request id to look up.
-- **returns**: The stored, id-verified request record, or `undefined` when it is not a member.
+- **returns**: The stored request record, verified against `contractAddress` and `requestId`, or `undefined` when it is not a member.
 
 ```ts
 function lookupSignetRequestAt(
   raw: RawContractState,
+  contractAddress: string,
   requestsPath: readonly number[],
   requestId: RequestIdHex,
-): AnySignBidirectionalEvent | undefined
+): SignBidirectionalEvent | undefined
 ```
 
 ## `signature-response-verification.ts`
 
-### `recoverEvmSignatureResponseSigner`
+### `recoverSignatureResponseSigner`
 
 Recover the address that produced a response signature, over the signing
-digest of the evmType2 transaction the request describes.
+digest of the transaction the request describes: the response-side
+dispatch on the request's `txParamType`.
 
-- **param** `request`: The on-ledger evmType2 request record the response answers.
+- **param** `request`: The on-ledger request record the response answers.
 - **param** `response`: The posted signature record answering it.
 - **returns**: The checksummed recovered signer address.
-- **throws**: If the request is not an evmType2 record, the response is not a decodable signature, or the request record is malformed (see `signBidirectionalEventToUnsignedEvmTransaction`).
+- **throws**: If the request's `txParamType` names a decomposition this library does not sign-verify, the response is not a decodable signature, or the request record is malformed (see `signBidirectionalEventToUnsignedEvmTransaction`).
 
 ```ts
-function recoverEvmSignatureResponseSigner(
+function recoverSignatureResponseSigner(
   request: SignBidirectionalEvent,
   response: SignatureRespondedEvent,
 ): string
 ```
 
-### `recoverTronSignatureResponseSigner`
+### `verifySignatureRespondedEvent`
 
-- **param** `request`: The on-ledger Tron request record the response answers
-- **param** `response`: The posted signature record answering it
-- **param** `mpcRootPublicKey`: The MPC root public key of the record's `keyVersion`; the transaction owner is derived from it and the record's `sender` and `path`
-- **returns**: The recovered signer as a base58 Tron address
-- **throws**: If the request is not a Tron record, the record does not assemble, the key does not parse or the response is not a decodable signature
+Verify a posted response against its request: does the signature recover
+to `expectedSigner`? Never throws: a malformed or wrongly-signed response
+is simply not valid.
 
-```ts
-function recoverTronSignatureResponseSigner(
-  request: SignBidirectionalEvent<TronTxParams>,
-  response: SignatureRespondedEvent,
-  mpcRootPublicKey: string,
-): string
-```
-
-### `verifyEvmSignatureRespondedEvent`
-
-Verify a posted response against its evmType2 request: does the signature
-recover to `expectedSigner`? A malformed or wrongly-signed response is
-simply not valid.
-
-- **param** `request`: The on-ledger evmType2 request record the response answers.
+- **param** `request`: The on-ledger request record the response answers.
 - **param** `response`: The posted signature record answering it.
 - **param** `expectedSigner`: The EVM address (any case, 0x hex) that must have signed.
 - **returns**: `true` iff the response is a valid signature by `expectedSigner`.
-- **throws**: If the request is not an evmType2 record, the record does not assemble, or `expectedSigner` is not an EVM address.
 
 ```ts
-function verifyEvmSignatureRespondedEvent(
+function verifySignatureRespondedEvent(
   request: SignBidirectionalEvent,
   response: SignatureRespondedEvent,
   expectedSigner: string,
-): boolean
-```
-
-### `verifyTronSignatureRespondedEvent`
-
-- **param** `request`: The on-ledger Tron request record the response answers
-- **param** `response`: The posted signature record answering it
-- **param** `mpcRootPublicKey`: The MPC root public key of the record's `keyVersion`; the expected owner is derived from it and the record's `sender` and `path`
-- **returns**: `true` iff the response is a valid signature by the derived owner
-- **throws**: If the request is not a Tron record, the record does not assemble or the key does not parse
-
-```ts
-function verifyTronSignatureRespondedEvent(
-  request: SignBidirectionalEvent<TronTxParams>,
-  response: SignatureRespondedEvent,
-  mpcRootPublicKey: string,
 ): boolean
 ```
 
@@ -1288,7 +1237,7 @@ interface RespondBidirectionalEvent {
   outputHash: Uint8Array;
   /**
    * The attestation digest the signature is over, 32 bytes. A verifier
-   * recomputes it from the fields above.
+   * recomputes it from the fields above and refuses a post whose copy differs.
    */
   digest: Uint8Array;
   /** ECDSA signature over the attestation digest. */
@@ -1808,7 +1757,7 @@ its MPC signature response: rebuild the exact unsigned transaction the MPC
 signed (see `signBidirectionalEventToUnsignedEvmTransaction`) and
 attach the signature. Does NOT check that the signature recovers to the
 requester's derived address: the response events are unauthenticated, so
-verify first with `verifyEvmSignatureRespondedEvent`.
+verify first with `verifySignatureRespondedEvent`.
 
 - **param** `request`: The on-ledger request record.
 - **param** `response`: The posted signature record answering it.
@@ -1837,7 +1786,7 @@ the record's capacities and unused slots.
 - **throws**: If the record's `txParamType` names a decomposition this computation has no digest for, or a count overruns its capacity.
 
 ```ts
-function calculateRequestId(request: AnySignBidirectionalEvent): RequestId
+function calculateRequestId(request: SignBidirectionalEvent): RequestId
 ```
 
 ## `signet-request-response-reader.ts`
@@ -1886,16 +1835,20 @@ interface SignetRequestResponseReaderConfig {
   /** Source of raw contract state, e.g. midnight-js's `indexerPublicDataProvider`. */
   readonly publicDataProvider: SignetPublicStateSource;
   /**
-   * Source of the responder contract's emitted events. Read a live indexer
-   * with `signetEventSourceFromIndexer`.
+   * Source of the responder contract's emitted events, each carrying the
+   * indexer's event cursor the reader resumes its scans from. Read a live
+   * indexer with `signetEventSourceFromIndexer`.
    */
-  readonly eventSource: SignetEventSource;
+  readonly eventSource: SignetEventSource<IndexedSignetMiscEvent>;
   /**
-   * Inclusive lowest Midnight block the reader scans for responses. Omit to
-   * scan the whole history. Responses are emitted after their request, so
-   * the tip taken BEFORE submitting the first request is safe for a fresh
-   * client. It must not exceed the block of the oldest request whose
-   * responses are still wanted: a value too high hides them without error.
+   * Inclusive lowest Midnight block a request's FIRST scan for responses
+   * starts at: later scans of that request resume from its own cursor. Omit
+   * to start at the beginning of the history. Set it to the block just
+   * before the oldest request whose responses are still pending: responses
+   * are emitted after their request, so the tip taken BEFORE submitting the
+   * first request is safe for a fresh client. A value above that block hides
+   * the request's responses without error, and a value far below it makes
+   * every first scan walk history that cannot hold a response.
    */
   readonly responderEventsFromBlock?: number;
 }
@@ -1907,7 +1860,7 @@ The verdict on one emitted response, in emission order.
 
 ```ts
 interface SignatureResponseVerdict {
-  /** 0-based position of the post among the request's signature-response events. */
+  /** 0-based position of the post among the signature responses judged. */
   index: bigint;
   /** The posted signature record, verbatim. */
   response: SignatureRespondedEvent;
@@ -1959,8 +1912,10 @@ function findVerifiedRespondBidirectionalEvent(
 ### `SignetRequestResponseReader`
 
 Reader over one requester contract / responder contract pair. Construct once
-per pair and reuse: fetched request records are cached, so repeated
-verification calls cost one event query each.
+per pair and reuse across polls: per request it caches the request record,
+the distinct responses read so far with each one's verification outcome,
+and the event cursor, so a poll handles only events it has not seen yet
+and no response is verified twice.
 
 ```ts
 class SignetRequestResponseReader
@@ -1984,36 +1939,14 @@ request index. Cached after the first fetch.
 - **throws**: When the requester contract has no state, its state does not decode as a ledger-9 contract state, or it holds no request under `requestId` at the configured index path.
 
 ```ts
-async getSignatureRequest(requestId: RequestIdHex): Promise<AnySignBidirectionalEvent>
-```
-
-#### `SignetRequestResponseReader.getEvmType2SignatureRequest`
-
-- **param** `requestId`: The request id to look up
-- **returns**: The stored evmType2 request record
-- **throws**: When the request cannot be fetched (see `getSignatureRequest`) or carries another decomposition
-
-```ts
-async getEvmType2SignatureRequest(requestId: RequestIdHex): Promise<SignBidirectionalEvent>
-```
-
-#### `SignetRequestResponseReader.getTronSignatureRequest`
-
-- **param** `requestId`: The request id to look up
-- **returns**: The stored Tron request record
-- **throws**: When the request cannot be fetched (see `getSignatureRequest`) or carries another decomposition
-
-```ts
-async getTronSignatureRequest(
-    requestId: RequestIdHex,
-  ): Promise<SignBidirectionalEvent<TronTxParams>>
+async getSignatureRequest(requestId: RequestIdHex): Promise<SignBidirectionalEvent>
 ```
 
 #### `SignetRequestResponseReader.getSignatureRespondedEvents`
 
-Fetch every decodable signature response posted under `requestId`, in
-emission order. UNVERIFIED: any post may still be garbage, sift with
-`getVerifiedSignatureRespondedEvent` first.
+Fetch every distinct decodable signature response posted under
+`requestId`, in emission order. UNVERIFIED: any post may still be
+garbage, sift with `getVerifiedSignatureRespondedEvent` first.
 
 - **param** `requestId`: The request id the posts must declare.
 - **returns**: The request's posted records, oldest first, empty when none yet.
@@ -2024,70 +1957,63 @@ async getSignatureRespondedEvents(requestId: RequestIdHex): Promise<SignatureRes
 
 #### `SignetRequestResponseReader.getVerifiedSignatureRespondedEvent`
 
-Fetch the signature responses posted under `requestId` and verify each
-against the evmType2 request: a valid post's signature recovers to
-`expectedSigner` over the signing hash of the request's transaction. The
-first valid post wins, and every candidate gets a verdict.
+Fetch the first signature response posted under `requestId` that
+verifies against the request: its signature recovers to `expectedSigner`
+(compared case-insensitively) over the signing hash of the request's
+transaction. The fast path of a poll loop: a valid response already read
+is returned without touching the event source, a scan handles only the
+events it has not seen yet, and verification stops at the
+first valid post. `getSignatureResponseVerdicts` says why the
+other posts were rejected.
 
 - **param** `requestId`: The request id to fetch a verified response for.
 - **param** `expectedSigner`: The EVM address (0x hex, any case) the genuine response must be signed by: the requester's MPC-derived address.
-- **returns**: The first valid response (if any) plus per-post verdicts.
-- **throws**: When the requester contract has no state, the request is not on its ledger, the request is not an evmType2 record, or `expectedSigner` is not an EVM address.
+- **returns**: The first valid response, or `undefined` when no valid response has been posted yet: poll again.
+- **throws**: When the requester contract has no state or the request is not on its ledger.
 
 ```ts
 async getVerifiedSignatureRespondedEvent(
     requestId: RequestIdHex,
     expectedSigner: string,
-  ): Promise<VerifiedSignatureResponseResult>
+  ): Promise<SignatureRespondedEvent | undefined>
 ```
 
-#### `SignetRequestResponseReader.getVerifiedTronSignatureRespondedEvent`
+#### `SignetRequestResponseReader.getSignatureResponseVerdicts`
 
-- **param** `requestId`: The Tron request id to fetch a verified response for
-- **param** `mpcRootPublicKey`: The MPC root public key of the record's `keyVersion`; the expected owner is derived from it and the record's `sender` and `path`
-- **returns**: The first valid response (if any) plus per-post verdicts, signers in base58
-- **throws**: When the requester contract has no state, the request is not on its ledger, the request is not a Tron record, or the key does not parse
+The diagnostic sibling of `getVerifiedSignatureRespondedEvent`:
+fetch every distinct signature response posted under `requestId` and
+give each a verdict against the request. The signer of a post is
+recovered at most once across calls.
+
+- **param** `requestId`: The request id to judge the responses of.
+- **param** `expectedSigner`: The EVM address (0x hex, any case) the genuine response must be signed by: the requester's MPC-derived address.
+- **returns**: The first valid response (if any) plus per-post verdicts.
+- **throws**: When the requester contract has no state or the request is not on its ledger.
 
 ```ts
-async getVerifiedTronSignatureRespondedEvent(
+async getSignatureResponseVerdicts(
     requestId: RequestIdHex,
-    mpcRootPublicKey: string,
+    expectedSigner: string,
   ): Promise<VerifiedSignatureResponseResult>
 ```
 
 #### `SignetRequestResponseReader.verifySignatureRespondedEvents`
 
-`getVerifiedSignatureRespondedEvent` over decoded events already in
+`getSignatureResponseVerdicts` over decoded events already in
 hand: the one ledger read for the request (cached), and no walk of the
 responder contract's event history. For a consumer that streamed and decoded
 the history once and verifies many requests against it.
 
-- **param** `requestId`: The evmType2 request id to verify responses for.
+- **param** `requestId`: The request id to verify responses for.
 - **param** `expectedSigner`: The EVM address (0x hex, any case) the genuine response must be signed by: the requester's MPC-derived address.
 - **param** `events`: Decoded signet events of any kinds and request ids, in emission order. Only signature responses declaring `requestId` are judged.
 - **returns**: The first valid response (if any) plus per-post verdicts.
-- **throws**: When the requester contract has no state, the request is not on its ledger, the request is not an evmType2 record, or `expectedSigner` is not an EVM address.
+- **throws**: When the requester contract has no state or the request is not on its ledger.
 
 ```ts
 async verifySignatureRespondedEvents(
     requestId: RequestIdHex,
     expectedSigner: string,
-    events: readonly DecodedSignetEvent[],
-  ): Promise<VerifiedSignatureResponseResult>
-```
-
-#### `SignetRequestResponseReader.verifyTronSignatureRespondedEvents`
-
-- **param** `requestId`: The Tron request id to verify responses for
-- **param** `mpcRootPublicKey`: The MPC root public key of the record's `keyVersion`
-- **param** `events`: Decoded signet events of any kinds and request ids, in emission order
-- **returns**: The first valid response (if any) plus per-post verdicts, signers in base58
-- **throws**: When the requester contract has no state, the request is not on its ledger, the request is not a Tron record, or the key does not parse
-
-```ts
-async verifyTronSignatureRespondedEvents(
-    requestId: RequestIdHex,
-    mpcRootPublicKey: string,
     events: readonly DecodedSignetEvent[],
   ): Promise<VerifiedSignatureResponseResult>
 ```
@@ -2125,23 +2051,9 @@ async getSignedEvmTransaction(
   ): Promise<Transaction | undefined>
 ```
 
-#### `SignetRequestResponseReader.getSignedTronTransaction`
-
-- **param** `requestId`: The request id to produce a signed transaction for
-- **param** `mpcRootPublicKey`: The MPC root public key of the record's `keyVersion` (e.g. `getMpcRootPublicKey(network)`); the owner is derived from it and the record's `sender` and `path`
-- **returns**: The signed protobuf `Transaction` bytes, or `undefined` when no valid response has been posted yet
-- **throws**: When the requester contract has no state, the request is not on its ledger, the request is not a Tron record, or the key does not parse
-
-```ts
-async getSignedTronTransaction(
-    requestId: RequestIdHex,
-    mpcRootPublicKey: string,
-  ): Promise<Uint8Array | undefined>
-```
-
 #### `SignetRequestResponseReader.getRespondBidirectionalEvents`
 
-Fetch every decodable respond-bidirectional response posted under
+Fetch every distinct decodable respond-bidirectional response posted under
 `requestId`, in emission order. UNVERIFIED: any post may still be
 garbage, sift with `getVerifiedRespondBidirectionalEvent` (or
 in-circuit at claim time) first.
@@ -2163,7 +2075,9 @@ return the first (oldest) one whose signature verifies against
 `serializedOutput`: the off-chain twin of the check the client contract
 runs in-circuit. The output must be the exact unpadded bytes the
 attestation commits to, so a post that verifies here is the post that
-proves at claim time.
+proves at claim time. An attested post already read is judged without
+touching the event source, and a scan handles only the events it has
+not seen yet.
 
 - **param** `requestId`: The request id the posts must declare and the attestation must commit to.
 - **param** `serializedOutput`: The serialised execution output the attestation must commit to, exact unpadded bytes.
@@ -2215,7 +2129,12 @@ values stay structurally `number`.
 const TxParamType = {
   /** `EvmType2TxParams` (signet-evtype2tx-requests.ts): an EIP-1559 EVM transaction. */
   evmType2: 0,
-  tron: 1,
+  /**
+   * Never emitted: the Compact-side padding variant that keeps the enum at
+   * >= 2 variants, so it compiles to a one-byte value rather than a
+   * zero-byte one the proof server cannot parse inside a hash preimage.
+   */
+  reserved: 1,
 } as const;
 ```
 
@@ -2228,7 +2147,7 @@ Which signature algorithm the MPC uses (Compact:
 const MPCSignatureAlgorithm = {
   /** ECDSA over secp256k1. */
   ecdsa: 0,
-  /** Never emitted: the >= 2 variants padding. */
+  /** Never emitted: the >= 2 variants padding (see {@link TxParamType}). */
   reserved: 1,
 } as const;
 ```
@@ -2242,7 +2161,7 @@ variant index. Reserved for future use.
 const MPCDestination = {
   /** The only currently-valid value. */
   unused: 0,
-  /** Never emitted: the >= 2 variants padding. */
+  /** Never emitted: the >= 2 variants padding (see {@link TxParamType}). */
   reserved: 1,
 } as const;
 ```
@@ -2261,7 +2180,7 @@ schemas and the reserved MPC parameters stay out.
 
 ```ts
 interface RequestIdPreimage {
-  /** MPC root-key version to derive from (>= 1). */
+  /** MPC signing key version (2). */
   keyVersion: bigint;
   /** Address of the client contract that stores this event (`kernel.self()`). */
   sender: ContractAddress;
@@ -2290,7 +2209,7 @@ contract-declared byte widths in their array lengths.
 
 ```ts
 interface SignBidirectionalEvent<TxParams = EvmType2TxParams> {
-  /** MPC root-key version to derive from (>= 1). */
+  /** MPC signing key version (2). */
   keyVersion: bigint;
   /** Address of the client contract that stores this event (`kernel.self()`). */
   sender: ContractAddress;
@@ -2313,35 +2232,6 @@ interface SignBidirectionalEvent<TxParams = EvmType2TxParams> {
   /** Reserved and ignored by the MPC, contract-declared width (zero in the V1 helper). */
   respondSerializationSchema: Uint8Array;
 }
-```
-
-### `AnySignBidirectionalEvent`
-
-```ts
-type AnySignBidirectionalEvent =
-  SignBidirectionalEvent | SignBidirectionalEvent<TronTxParams>;
-```
-
-### `isEvmType2SignBidirectionalEvent`
-
-- **param** `request`: The request record
-- **returns**: `true` iff the record is tagged `TxParamType.evmType2`
-
-```ts
-function isEvmType2SignBidirectionalEvent(
-  request: AnySignBidirectionalEvent,
-): request is SignBidirectionalEvent
-```
-
-### `isTronSignBidirectionalEvent`
-
-- **param** `request`: The request record
-- **returns**: `true` iff the record is tagged `TxParamType.tron`
-
-```ts
-function isTronSignBidirectionalEvent(
-  request: AnySignBidirectionalEvent,
-): request is SignBidirectionalEvent<TronTxParams>
 ```
 
 ### `SignBidirectionalEventLedgerMap`
@@ -2392,7 +2282,7 @@ type RequestIdHex = string & {
 Plain-JS index parsed out of the ledger, keyed by hex request id.
 
 ```ts
-type SignBidirectionalEventIndex = Map<RequestIdHex, AnySignBidirectionalEvent>;
+type SignBidirectionalEventIndex = Map<RequestIdHex, SignBidirectionalEvent>;
 ```
 
 ### `requestIdHex`
@@ -2451,181 +2341,8 @@ request id.
 
 ```ts
 function toSignBidirectionalEventIndex(
-  ledgerIndex: Iterable<[RequestId, AnySignBidirectionalEvent]>,
+  ledgerIndex: Iterable<[RequestId, SignBidirectionalEvent]>,
 ): SignBidirectionalEventIndex
-```
-
-## `signet-tron-record-decoding.ts`
-
-### `decodeTronSignBidirectionalEvent`
-
-- **param** `cell`: The record cell as stored (value atoms plus alignment)
-- **param** `what`: Error-message subject
-- **returns**: The decoded record
-- **throws**: If the cell is not a decodable Tron request record
-
-```ts
-function decodeTronSignBidirectionalEvent(
-  cell: AlignedValue,
-  what: string,
-): SignBidirectionalEvent<TronTxParams>
-```
-
-## `signet-tron-requests.ts`
-
-### `TRON_CAIP2_ID`
-
-```ts
-const TRON_CAIP2_ID = "tron:mainnet";
-```
-
-### `TronTxParams`
-
-```ts
-interface TronTxParams {
-  refBlockBytes: Uint8Array;
-  refBlockHash: Uint8Array;
-  timestamp: bigint;
-  expiration: bigint;
-  feeLimit: bigint;
-  contractAddress: Uint8Array;
-  callValue: bigint;
-  calldata: Maybe<EvmCalldata>;
-}
-```
-
-### `tronTxParamsDescriptor`
-
-- **param** `maxCalldataWords`: Calldata word capacity
-- **returns**: The tx-params descriptor
-
-```ts
-function tronTxParamsDescriptor(maxCalldataWords: number): CompactType<TronTxParams>
-```
-
-### `tronSignBidirectionalEventDescriptor`
-
-- **param** `maxCalldataWords`: Calldata word capacity
-- **param** `lenOutputDeserialization`: Declared byte width of `outputDeserializationSchema` (Compact `#LenOutputDeserialization`)
-- **param** `lenRespondSerialization`: Declared byte width of `respondSerializationSchema` (Compact `#LenRespondSerialization`)
-- **returns**: The event record descriptor
-
-```ts
-function tronSignBidirectionalEventDescriptor(
-  maxCalldataWords: number,
-  lenOutputDeserialization: number,
-  lenRespondSerialization: number,
-): CompactType<SignBidirectionalEvent<TronTxParams>>
-```
-
-### `calculateTronTxParamsDigest`
-
-- **param** `txParams`: The transaction decomposition to digest, at any capacity
-- **returns**: The 32-byte digest
-- **throws**: When the calldata word count exceeds its capacity
-
-```ts
-function calculateTronTxParamsDigest(txParams: TronTxParams): Uint8Array
-```
-
-## `tron-transactions.ts`
-
-### `tronAddressFromEvm`
-
-- **param** `evm`: The 20-byte EVM address, as bytes or hex (optional `0x`, any case)
-- **returns**: The 21-byte Tron address
-- **throws**: If the input is not exactly 20 bytes
-
-```ts
-function tronAddressFromEvm(evm: string | Uint8Array): Uint8Array
-```
-
-### `tronAddressToBase58`
-
-- **param** `address`: The 21-byte, `0x41`-prefixed Tron address
-- **returns**: The base58check text
-- **throws**: If the address has the wrong length or prefix
-
-```ts
-function tronAddressToBase58(address: Uint8Array): string
-```
-
-### `tronAddressFromBase58`
-
-- **param** `text`: The base58check text (`T…`)
-- **returns**: The 21-byte Tron address
-- **throws**: If the text is not base58, not 25 bytes, fails its checksum, does not carry the `0x41` prefix or is not the canonical spelling of its bytes
-
-```ts
-function tronAddressFromBase58(text: string): Uint8Array
-```
-
-### `TronAddress`
-
-```ts
-interface TronAddress {
-  bytes: Uint8Array;
-  base58: string;
-}
-```
-
-### `deriveTronAddress`
-
-- **param** `mpcSecp256k1PublicKey`: The MPC root secp256k1 public key, in any spelling `parseSecp256k1PublicKey` accepts
-- **param** `contractAddress`: The Midnight contract address the request originates from (`0x` prefix optional, case-insensitive)
-- **param** `path`: The derivation path string
-- **returns**: The derived address in both forms
-
-```ts
-function deriveTronAddress(
-  mpcSecp256k1PublicKey: string,
-  contractAddress: string,
-  path: string,
-): TronAddress
-```
-
-### `deriveSignBidirectionalEventSignerTronAddress`
-
-- **param** `mpcSecp256k1PublicKey`: The MPC root secp256k1 public key of the record's `keyVersion`, in any spelling `parseSecp256k1PublicKey` accepts
-- **param** `request`: The on-ledger request record, or its `sender` and `path`
-- **returns**: The Tron address the MPC signs that request's transaction from, in both forms
-
-```ts
-function deriveSignBidirectionalEventSignerTronAddress(
-  mpcSecp256k1PublicKey: string,
-  request: SignBidirectionalEventKeySelector,
-): TronAddress
-```
-
-### `buildTronRawTransaction`
-
-- **param** `params`: The request's transaction parameters
-- **param** `owner`: The 21-byte Tron address of the request signing key (see `deriveTronAddress`)
-- **returns**: The raw transaction bytes
-- **throws**: If a field cannot be represented
-
-```ts
-function buildTronRawTransaction(params: TronTxParams, owner: Uint8Array): Uint8Array
-```
-
-### `tronTransactionId`
-
-- **param** `raw`: The raw transaction bytes (`buildTronRawTransaction`)
-- **returns**: The 32-byte transaction id
-
-```ts
-function tronTransactionId(raw: Uint8Array): Uint8Array
-```
-
-### `buildSignedTronTransaction`
-
-- **param** `raw`: The raw transaction bytes (`buildTronRawTransaction`)
-- **param** `signature`: The signature as the MPC posts it
-- **returns**: The signed transaction bytes
-- **throws**: If the signature is malformed (see `mpcSignatureToEcdsaSignature`)
-
-```ts
-function buildSignedTronTransaction(raw: Uint8Array, signature: MpcSignature): Uint8Array
 ```
 
 ## `url-redaction.ts`
@@ -2779,7 +2496,8 @@ Off-chain twin of the in-circuit `verifyRespondBidirectionalAttestationV1`:
 checks a posted respond-bidirectional attestation's signature against the
 contract's pinned MPC response key, over the request id, block height,
 output kind, output length and output hash the post declares, without the
-output. A post this accepts is an outcome the MPC attested for the request
+output, and requires the post's `digest` to be the digest of those fields.
+A post this accepts is an outcome the MPC attested for the request
 it names; the output it attests is checked by `verifyAttestedOutput`.
 Takes the record as read off the ledger (big-endian). Malformed records
 return `false` rather than throwing.

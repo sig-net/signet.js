@@ -14,7 +14,8 @@ import {
 } from '@utils/cryptography'
 import { getRootPublicKey } from '@utils/publicKey'
 
-import { CHAINS, KDF_CHAIN_IDS } from '@constants'
+import { CHAINS, KDF_CHAIN_IDS, KEY_PURPOSES } from '@constants'
+import type { KeyPurpose } from '@constants'
 import { ChainSignatureContract as AbstractChainSignatureContract } from '@contracts/ChainSignatureContract'
 import type { SignArgs } from '@contracts/ChainSignatureContract'
 import type {
@@ -192,16 +193,16 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
     path: string
     predecessor: string
     keyVersion: number
+    purpose: KeyPurpose
   }): Promise<UncompressedPubKeySEC1> {
-    const pubKey = cryptography.deriveChildPublicKey(
-      await this.getPublicKey(),
-      args.predecessor,
-      args.path,
-      KDF_CHAIN_IDS.SOLANA,
-      args.keyVersion
-    )
-
-    return pubKey
+    return cryptography.derivePublicKeyByPurpose({
+      rootPublicKey: await this.getPublicKey(),
+      purpose: args.purpose,
+      chainId: KDF_CHAIN_IDS.SOLANA,
+      keyVersion: args.keyVersion,
+      sender: args.predecessor,
+      path: args.path,
+    })
   }
 
   async getPublicKey(): Promise<UncompressedPubKeySEC1> {
@@ -214,6 +215,11 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       remainingAccounts?: AccountMeta[]
     }
   ): Promise<TransactionInstruction> {
+    cryptography.assertKeyVersionForPurpose(
+      args.key_version,
+      KEY_PURPOSES.PLAIN
+    )
+
     const fixedRemainingAccounts: AccountMeta[] = [
       {
         pubkey: PublicKey.findProgramAddressSync(
@@ -464,7 +470,11 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
     return result
   }
 
-  /** Build a bidirectional request without submitting or waiting for it. */
+  /**
+   * Build a bidirectional request without submitting or waiting for it.
+   *
+   * @throws When `args.keyVersion` is not 2: a bidirectional request is key version 2 only
+   */
   async getSignBidirectionalInstruction(
     args: {
       serializedTransaction: Buffer
@@ -480,6 +490,10 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
     },
     accounts: { requester: PublicKey; feePayer: PublicKey }
   ): Promise<TransactionInstruction> {
+    cryptography.assertKeyVersionForPurpose(
+      args.keyVersion,
+      KEY_PURPOSES.BIDIRECTIONAL
+    )
     return await this.program.methods
       .signBidirectional(
         args.serializedTransaction,

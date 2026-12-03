@@ -30,13 +30,37 @@ export const ROOT_PUBLIC_KEYS: Record<keyof typeof ENVS, NajPublicKey> = {
  * Chain IDs used in the key derivation function (KDF) for deriving child public keys to
  * distinguish between different chains.
  *
- * @see {@link deriveChildPublicKey} in cryptography.ts for usage details
+ * @see {@link derivePublicKeyByPurpose} in cryptography.ts for usage details
  */
 export const KDF_CHAIN_IDS = {
   [CHAINS.ETHEREUM]: 'eip155:1',
   [CHAINS.SOLANA]: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
   [CHAINS.CANTON]: 'canton:global',
 } as const
+
+/** Key version whose derivation path names the key's purpose. */
+export const MPC_KEY_VERSION_2 = 2
+
+/** The lowest key version this library derives. */
+export const MIN_MPC_KEY_VERSION = MPC_KEY_VERSION_2
+
+/** The highest key version this library derives. */
+export const LATEST_MPC_KEY_VERSION = MPC_KEY_VERSION_2
+
+/**
+ * The purposes the MPC derives a key for at key version 2, each with its own derivation path.
+ */
+export const KEY_PURPOSES = {
+  PLAIN: 'plain',
+  BIDIRECTIONAL: 'bidirectional',
+  ATTESTATION: 'attestation',
+  SYSTEM: 'system',
+} as const
+
+/**
+ * One of the values of {@link KEY_PURPOSES}.
+ */
+export type KeyPurpose = (typeof KEY_PURPOSES)[keyof typeof KEY_PURPOSES]
 
 /**
  * Contract addresses for different chains and environments.

@@ -1,3 +1,4 @@
+import type { KeyPurpose } from '@constants'
 import type { RSVSignature, UncompressedPubKeySEC1 } from '@types'
 
 export interface SignArgs {
@@ -5,7 +6,7 @@ export interface SignArgs {
   payload: number[]
   /** The derivation path for key generation */
   path: string
-  /** Key version for derivation (must be >= 1; v0 legacy format is not supported) */
+  /** Key version of the signing key, which must be 2 */
   key_version: number
 }
 
@@ -24,12 +25,13 @@ export abstract class BaseChainSignatureContract {
   abstract getCurrentSignatureDeposit(): Promise<bigint>
 
   /**
-   * Derives a child public key using a\ derivation path and predecessor.
+   * Derives a child public key using a derivation path and predecessor.
    *
    * @param args - Arguments for key derivation
    * @param args.path - The string path to use derive the key
    * @param args.predecessor - The id/address of the account requesting signature
-   * @param args.keyVersion - Key version for derivation (must be >= 1; v0 legacy format is not supported)
+   * @param args.keyVersion - Key version of the key, which must be 2
+   * @param args.purpose - Purpose of the key
    * @returns Promise resolving to the derived SEC1 uncompressed public key
    */
   abstract getDerivedPublicKey(
@@ -37,6 +39,7 @@ export abstract class BaseChainSignatureContract {
       path: string
       predecessor: string
       keyVersion: number
+      purpose: KeyPurpose
     } & Record<string, unknown>
   ): Promise<UncompressedPubKeySEC1>
 }

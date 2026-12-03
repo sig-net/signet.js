@@ -12,7 +12,8 @@ import {
   encodeFunctionData,
 } from 'viem'
 
-import { CHAINS, KDF_CHAIN_IDS } from '@constants'
+import { CHAINS, KDF_CHAIN_IDS, KEY_PURPOSES } from '@constants'
+import type { KeyPurpose } from '@constants'
 import { ChainSignatureContract as AbstractChainSignatureContract } from '@contracts/ChainSignatureContract'
 import type { SignArgs } from '@contracts/ChainSignatureContract'
 import type {
@@ -98,16 +99,16 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
     path: string
     predecessor: string
     keyVersion: number
+    purpose: KeyPurpose
   }): Promise<UncompressedPubKeySEC1> {
-    const pubKey = cryptography.deriveChildPublicKey(
-      await this.getPublicKey(),
-      args.predecessor.toLowerCase(),
-      args.path,
-      KDF_CHAIN_IDS.ETHEREUM,
-      args.keyVersion
-    )
-
-    return pubKey
+    return cryptography.derivePublicKeyByPurpose({
+      rootPublicKey: await this.getPublicKey(),
+      purpose: args.purpose,
+      chainId: KDF_CHAIN_IDS.ETHEREUM,
+      keyVersion: args.keyVersion,
+      sender: args.predecessor,
+      path: args.path,
+    })
   }
 
   async getPublicKey(): Promise<UncompressedPubKeySEC1> {
@@ -301,6 +302,11 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
     data: Hex
     value: bigint
   }> {
+    cryptography.assertKeyVersionForPurpose(
+      args.key_version,
+      KEY_PURPOSES.PLAIN
+    )
+
     const request: SignRequest = {
       payload: bytesToHex(new Uint8Array(args.payload)),
       path: args.path,
@@ -339,7 +345,7 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
    * const requestId = contract.getRequestId({
    *   payload: args.payload,
    *   path: '',
-   *   key_version: 1,
+   *   key_version: 2,
    * });
    * console.log(requestId); // 0x...
    * ```

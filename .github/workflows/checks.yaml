@@ -24,6 +24,7 @@ jobs:
       - run: yarn build
       - run: yarn test:compat
       - run: yarn test:solana:unit
+      - run: yarn test:derivation
 
   test-evm:
     needs: check

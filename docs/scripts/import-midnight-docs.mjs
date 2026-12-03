@@ -13,11 +13,11 @@ import { fileURLToPath } from 'node:url'
 const SOURCES = {
   'midnight-integration': {
     repo: 'sig-net/midnight-integration',
-    commit: 'c9ab0d638532cbb14ff3c330d60a25bb3c8a1c53',
+    commit: '40dbbf173e5bbb156d776f7f0546b3fb79f49342',
   },
   'midnight-examples': {
     repo: 'sig-net/midnight-examples',
-    commit: 'acbdf742f075cdcb2b80ae9ab35e8b9cc0103fc3',
+    commit: '9800be881d2a95bcc9c4bd710769b079ca9275f4',
   },
 }
 
@@ -112,9 +112,8 @@ const PAGES = [
 
 /**
  * Passages reworded in an imported file, each as the source text and what replaces it. A README
- * speaks of "this repository", which reads wrongly on a docs page, and the package README's
- * under construction notice is left out. Each source text must still be in its file, so a stale
- * entry fails the import.
+ * speaks of "this repository", which reads wrongly on a docs page. Each source text must still be
+ * in its file, so a stale entry fails the import.
  */
 const REWORDED = {
   'midnight-integration:README.md': [
@@ -127,25 +126,10 @@ const REWORDED = {
       'On a local stack there is no fixed value: the `sig-net/midnight-integration` [integration-test setup](packages/integration-tests) generates a fresh `MPC_ROOT_KEY`, prints it during setup and appends it to the `.env` at the root of that repository',
     ],
   ],
-  'midnight-integration:packages/signet-midnight/README.md': [
-    [
-      `> ## 🚧 Under Construction 🚧
->
-> This Sig Network Midnight integration is still under construction.
-> Use at your own risk and expect rapid iteration.
-
-`,
-      '',
-    ],
-  ],
   'midnight-examples:README.md': [
     [
       'This monorepo holds experimental example contracts for Midnight.',
       'The [`sig-net/midnight-examples`](https://github.com/sig-net/midnight-examples) repository holds experimental example contracts for Midnight.',
-    ],
-    [
-      "This repository's compile scripts already pass it.",
-      'The `sig-net/midnight-examples` compile scripts already pass it.',
     ],
   ],
   'midnight-examples:examples/erc20-vault/README.md': [
