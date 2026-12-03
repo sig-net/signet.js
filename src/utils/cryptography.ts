@@ -91,12 +91,15 @@ const KEY_VERSION_1_DERIVATION_PREFIX = 'sig.network v2.0.0 epsilon derivation'
 const KEY_VERSION_2_DERIVATION_PREFIX = 'sig.network derivation'
 const KEY_VERSION_1_SYSTEM_SENDER = '%admin#'
 
+const KEY_VERSION_1_WARNING =
+  'key version 1 is deprecated for new accounts: an existing account keeps its own key version, because key version 2 derives a different address'
+
 let keyVersion1WarningShown = false
 
 const KEY_PURPOSE_VALUES: readonly string[] = Object.values(KEY_PURPOSES)
 
 /**
- * Throws the MPC's refusal when the key version cannot derive a key of the purpose.
+ * Throws when the key version cannot derive a key of the purpose.
  */
 export function assertKeyVersionForPurpose(
   keyVersion: number,
@@ -133,7 +136,7 @@ export function assertKeyVersionForPurpose(
 export function warnIfKeyVersion1(keyVersion: number): void {
   if (keyVersion === 1 && !keyVersion1WarningShown) {
     keyVersion1WarningShown = true
-    console.warn('key version 1 is deprecated: derive with key version 2')
+    console.warn(KEY_VERSION_1_WARNING)
   }
 }
 
@@ -147,7 +150,10 @@ export function buildDerivationPath(args: {
   sender: string
   path: string
 }): string {
-  const { keyVersion, purpose, chainId, sender, path } = args
+  const { keyVersion, purpose, chainId, path } = args
+  // The MPC renders an Ethereum requester as lowercase hex, so a checksummed spelling must derive the same key.
+  const sender =
+    chainId === KDF_CHAIN_IDS.ETHEREUM ? args.sender.toLowerCase() : args.sender
   assertKeyVersionForPurpose(keyVersion, purpose)
 
   if (keyVersion === 2) {

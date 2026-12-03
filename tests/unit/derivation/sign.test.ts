@@ -13,6 +13,8 @@ const REQUEST_SENT = 'request sent'
 
 interface SignUnderTest {
   sign: (keyVersion: number) => Promise<unknown>
+  /** The public methods that build or send the same request without `sign`. */
+  builders: Array<[string, (keyVersion: number) => Promise<unknown>]>
   request: ReturnType<typeof vi.fn>
 }
 
@@ -29,16 +31,26 @@ const CONTRACTS = [
         programId: 'SigDHT99hPznk4d9SAxWLoBnKWT8jcob5pV8X7ti8SM',
         config: { rootPublicKey: ROOT_PUBLIC_KEY },
       })
-      const request = vi
-        .spyOn(contract, 'getSignRequestInstruction')
-        .mockRejectedValue(new Error(REQUEST_SENT))
+      const { methods } = (
+        contract as unknown as { program: { methods: { sign: () => never } } }
+      ).program
+      const request = vi.spyOn(methods, 'sign').mockImplementation(() => {
+        throw new Error(REQUEST_SENT)
+      })
+      const args = (keyVersion: number) => ({
+        payload: Array(32).fill(1),
+        path: '',
+        key_version: keyVersion,
+      })
       return {
-        sign: async (keyVersion) =>
-          await contract.sign({
-            payload: Array(32).fill(1),
-            path: '',
-            key_version: keyVersion,
-          }),
+        sign: async (keyVersion) => await contract.sign(args(keyVersion)),
+        builders: [
+          [
+            'getSignRequestInstruction',
+            async (keyVersion) =>
+              await contract.getSignRequestInstruction(args(keyVersion)),
+          ],
+        ],
         request: request as unknown as ReturnType<typeof vi.fn>,
       }
     },
@@ -48,20 +60,34 @@ const CONTRACTS = [
     (signet: typeof Signet): SignUnderTest => {
       const contract = new signet.contracts.evm.ChainSignatureContract({
         publicClient: {} as PublicClient,
-        walletClient: {} as WalletClient,
+        walletClient: {
+          account: { address: '0x52908400098527886E0F7030069857D2E4169EE7' },
+        } as unknown as WalletClient,
         contractAddress: '0x857ED3A242B59cC24144814a0DF41C397a3811E6',
         rootPublicKey: ROOT_PUBLIC_KEY,
       })
       const request = vi
-        .spyOn(contract, 'createSignatureRequest')
+        .spyOn(contract, 'getCurrentSignatureDeposit')
         .mockRejectedValue(new Error(REQUEST_SENT))
+      const args = (keyVersion: number) => ({
+        payload: Array(32).fill(1),
+        path: '',
+        key_version: keyVersion,
+      })
       return {
-        sign: async (keyVersion) =>
-          await contract.sign({
-            payload: Array(32).fill(1),
-            path: '',
-            key_version: keyVersion,
-          }),
+        sign: async (keyVersion) => await contract.sign(args(keyVersion)),
+        builders: [
+          [
+            'getSignRequestParams',
+            async (keyVersion) =>
+              await contract.getSignRequestParams(args(keyVersion)),
+          ],
+          [
+            'createSignatureRequest',
+            async (keyVersion) =>
+              await contract.createSignatureRequest(args(keyVersion)),
+          ],
+        ],
         request: request as unknown as ReturnType<typeof vi.fn>,
       }
     },
@@ -92,6 +118,23 @@ describe('sign key version', () => {
     }
   )
 
+  it.each(
+    CONTRACTS.flatMap(([name, build]) => [
+      [name, 0, 'key version 0 is not supported', build] as const,
+      [name, 3, 'key version 3 is not supported', build] as const,
+    ])
+  )(
+    '%s request builders refuse key version %i before sending',
+    async (_name, keyVersion, error, build) => {
+      const contract = build(await load())
+      expect(contract.builders.length).toBeGreaterThan(0)
+      for (const [builder, run] of contract.builders) {
+        await expect(run(keyVersion), builder).rejects.toThrow(error)
+      }
+      expect(contract.request).not.toHaveBeenCalled()
+    }
+  )
+
   it.each(CONTRACTS)(
     '%s sign sends key version 2 without a warning',
     async (_name, build) => {
@@ -113,7 +156,7 @@ describe('sign key version', () => {
       expect(contract.request).toHaveBeenCalledTimes(2)
       expect(warn).toHaveBeenCalledTimes(1)
       expect(warn).toHaveBeenCalledWith(
-        'key version 1 is deprecated: derive with key version 2'
+        'key version 1 is deprecated for new accounts: an existing account keeps its own key version, because key version 2 derives a different address'
       )
     }
   )

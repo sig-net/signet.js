@@ -299,6 +299,88 @@ describe('derivation', () => {
     [0, KEY_PURPOSES.SYSTEM, 'key version 0 is not supported'],
   ] as const
 
+  // EIP-55 spelling of an address with letters, which the MPC renders in lowercase.
+  const CHECKSUMMED_SENDER = '0x52908400098527886E0F7030069857D2E4169EE7'
+  const LOWERCASE_SENDER = '0x52908400098527886e0f7030069857d2e4169ee7'
+
+  it.each([
+    [
+      2,
+      KEY_PURPOSES.PLAIN,
+      `sig.network derivation:2:plain:eip155:1:${LOWERCASE_SENDER}:eth-path`,
+    ],
+    [
+      2,
+      KEY_PURPOSES.BIDIRECTIONAL,
+      `sig.network derivation:2:bidirectional:eip155:1:${LOWERCASE_SENDER}:eth-path`,
+    ],
+    [
+      2,
+      KEY_PURPOSES.ATTESTATION,
+      `sig.network derivation:2:attestation:eip155:1:${LOWERCASE_SENDER}`,
+    ],
+    [
+      1,
+      KEY_PURPOSES.PLAIN,
+      `sig.network v2.0.0 epsilon derivation:eip155:1:${LOWERCASE_SENDER}:eth-path`,
+    ],
+  ] as const)(
+    'buildDerivationPath lowercases an Ethereum sender at key version %i for %s',
+    (keyVersion, purpose, expected) => {
+      for (const sender of [CHECKSUMMED_SENDER, LOWERCASE_SENDER]) {
+        expect(
+          cryptography.buildDerivationPath({
+            keyVersion,
+            purpose,
+            chainId: 'eip155:1',
+            sender,
+            path: 'eth-path',
+          })
+        ).toBe(expected)
+      }
+    }
+  )
+
+  it('derives one key for both spellings of an Ethereum sender', () => {
+    const derive = (sender: string): string =>
+      cryptography.derivePublicKeyByPurpose({
+        rootPublicKey: ROOT_PUBLIC_KEY,
+        keyVersion: 2,
+        purpose: KEY_PURPOSES.BIDIRECTIONAL,
+        chainId: 'eip155:1',
+        sender,
+        path: 'eth-path',
+      })
+    expect(derive(CHECKSUMMED_SENDER)).toBe(derive(LOWERCASE_SENDER))
+    expect(
+      cryptography.deriveAttestationPublicKey(
+        ROOT_PUBLIC_KEY,
+        CHECKSUMMED_SENDER,
+        'eip155:1'
+      )
+    ).toBe(
+      cryptography.deriveAttestationPublicKey(
+        ROOT_PUBLIC_KEY,
+        LOWERCASE_SENDER,
+        'eip155:1'
+      )
+    )
+  })
+
+  it('keeps the case of a Solana sender', () => {
+    expect(
+      cryptography.buildDerivationPath({
+        keyVersion: 2,
+        purpose: KEY_PURPOSES.PLAIN,
+        chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        sender: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
+        path: '',
+      })
+    ).toBe(
+      'sig.network derivation:2:plain:solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU:'
+    )
+  })
+
   it.each(KEY_VERSION_REFUSALS)(
     'buildDerivationPath refuses key version %i for %s',
     (keyVersion, purpose, error) => {
@@ -410,7 +492,7 @@ describe('derivation', () => {
 
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith(
-      'key version 1 is deprecated: derive with key version 2'
+      'key version 1 is deprecated for new accounts: an existing account keeps its own key version, because key version 2 derives a different address'
     )
     warn.mockRestore()
   })

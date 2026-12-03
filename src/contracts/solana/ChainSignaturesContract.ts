@@ -215,6 +215,12 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       remainingAccounts?: AccountMeta[]
     }
   ): Promise<TransactionInstruction> {
+    cryptography.assertKeyVersionForPurpose(
+      args.key_version,
+      KEY_PURPOSES.PLAIN
+    )
+    cryptography.warnIfKeyVersion1(args.key_version)
+
     const fixedRemainingAccounts: AccountMeta[] = [
       {
         pubkey: PublicKey.findProgramAddressSync(
@@ -264,12 +270,6 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       remainingSigners?: Signer[]
     }
   ): Promise<RSVSignature> {
-    cryptography.assertKeyVersionForPurpose(
-      args.key_version,
-      KEY_PURPOSES.PLAIN
-    )
-    cryptography.warnIfKeyVersion1(args.key_version)
-
     const algo = options?.sign?.algo ?? ''
     const dest = options?.sign?.dest ?? ''
     const params = options?.sign?.params ?? ''
@@ -474,7 +474,7 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
   /**
    * Build a bidirectional request without submitting or waiting for it.
    *
-   * @throws When `args.keyVersion` is not 2, with the MPC's refusal: a bidirectional request is key version 2 only
+   * @throws When `args.keyVersion` is not 2: a bidirectional request is key version 2 only
    */
   async getSignBidirectionalInstruction(
     args: {

@@ -106,7 +106,7 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       purpose: args.purpose ?? KEY_PURPOSES.PLAIN,
       chainId: KDF_CHAIN_IDS.ETHEREUM,
       keyVersion: args.keyVersion,
-      sender: args.predecessor.toLowerCase(),
+      sender: args.predecessor,
       path: args.path,
     })
   }
@@ -187,12 +187,6 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
       },
     }
   ): Promise<RSVSignature> {
-    cryptography.assertKeyVersionForPurpose(
-      args.key_version,
-      KEY_PURPOSES.PLAIN
-    )
-    cryptography.warnIfKeyVersion1(args.key_version)
-
     const { txHash, requestId } = await this.createSignatureRequest(
       args,
       options
@@ -308,6 +302,12 @@ export class ChainSignatureContract extends AbstractChainSignatureContract {
     data: Hex
     value: bigint
   }> {
+    cryptography.assertKeyVersionForPurpose(
+      args.key_version,
+      KEY_PURPOSES.PLAIN
+    )
+    cryptography.warnIfKeyVersion1(args.key_version)
+
     const request: SignRequest = {
       payload: bytesToHex(new Uint8Array(args.payload)),
       path: args.path,

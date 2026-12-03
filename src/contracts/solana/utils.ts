@@ -102,7 +102,7 @@ export function getRequestIdRespond(request: SolanaRequestIdArgs): string {
  * @param request.dest - The destination identifier for the signature
  * @param request.params - Additional parameters for the signing process
  * @returns The keccak256 hash of the packed encoded request as a hex string
- * @throws When the key version is not 2, with the MPC's refusal
+ * @throws When the key version is not 2
  *
  * @example
  * ```typescript

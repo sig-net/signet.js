@@ -96,9 +96,8 @@ purpose:
 
 Key version 2 puts the purpose in the derivation path, so two purposes never share a key, even
 for the same sender and path. Plain signing takes key version 2, or key version 1, which is
-deprecated and logs a warning. Bidirectional requests and attestation keys exist at key
-version 2 only, because the MPC serves them from key version 2: any other key version throws
-the MPC's refusal.
+deprecated and logs a warning. This SDK requires key version 2 for bidirectional requests and
+attestation keys: any other key version throws.
 
 - `utils.cryptography.derivePublicKeyByPurpose` derives the key of any purpose and key version.
 - `utils.cryptography.deriveAttestationPublicKey` derives the attestation key of a sender.
