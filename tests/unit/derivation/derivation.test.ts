@@ -259,7 +259,8 @@ describe('derivation', () => {
       cryptography.deriveAttestationPublicKey(
         ROOT_PUBLIC_KEY,
         vector.sender,
-        vector.caip2
+        vector.caip2,
+        vector.keyVersion
       )
     ).toBe(vector.childPublicKey)
   })
@@ -356,15 +357,42 @@ describe('derivation', () => {
       cryptography.deriveAttestationPublicKey(
         ROOT_PUBLIC_KEY,
         CHECKSUMMED_SENDER,
-        'eip155:1'
+        'eip155:1',
+        2
       )
     ).toBe(
       cryptography.deriveAttestationPublicKey(
         ROOT_PUBLIC_KEY,
         LOWERCASE_SENDER,
-        'eip155:1'
+        'eip155:1',
+        2
       )
     )
+  })
+
+  it.each([
+    [0, 'key version 0: predates bidirectional keys'],
+    [1, 'key version 1: predates bidirectional keys'],
+    [3, 'key version 3 is not supported'],
+  ] as const)(
+    'deriveAttestationPublicKey refuses key version %i',
+    (keyVersion, error) => {
+      expect(() =>
+        cryptography.deriveAttestationPublicKey(
+          ROOT_PUBLIC_KEY,
+          LOWERCASE_SENDER,
+          'eip155:1',
+          keyVersion
+        )
+      ).toThrow(error)
+    }
+  )
+
+  it('names the key versions as the MPC does', () => {
+    expect(constants.LEGACY_MPC_KEY_VERSION_1).toBe(1)
+    expect(constants.MPC_KEY_VERSION_2).toBe(2)
+    expect(constants.LATEST_MPC_KEY_VERSION).toBe(2)
+    expect(constants.MIN_BIDI_KEY_VERSION).toBe(2)
   })
 
   it('keeps the case of a Solana sender', () => {

@@ -2,7 +2,15 @@ import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { base58, hex } from '@scure/base'
 import { keccak256, recoverAddress, createPublicClient, http } from 'viem'
 
-import { KDF_CHAIN_IDS, KEY_PURPOSES, type KeyPurpose } from '@constants'
+import {
+  KDF_CHAIN_IDS,
+  KEY_PURPOSES,
+  type KeyPurpose,
+  LATEST_MPC_KEY_VERSION,
+  LEGACY_MPC_KEY_VERSION_1,
+  MIN_BIDI_KEY_VERSION,
+  MPC_KEY_VERSION_2,
+} from '@constants'
 import type { BaseChainSignatureContract } from '@contracts/ChainSignatureContract'
 import {
   type RootPublicKey,
@@ -113,19 +121,19 @@ export function assertKeyVersionForPurpose(
     throw new Error(`key purpose ${String(purpose)} is not supported`)
   }
 
-  if (keyVersion > 2) {
+  if (keyVersion > LATEST_MPC_KEY_VERSION) {
     throw new Error(`key version ${keyVersion} is not supported`)
   }
 
   if (
     (purpose === KEY_PURPOSES.BIDIRECTIONAL ||
       purpose === KEY_PURPOSES.ATTESTATION) &&
-    keyVersion < 2
+    keyVersion < MIN_BIDI_KEY_VERSION
   ) {
     throw new Error(`key version ${keyVersion}: predates bidirectional keys`)
   }
 
-  if (keyVersion < 1) {
+  if (keyVersion < LEGACY_MPC_KEY_VERSION_1) {
     throw new Error(`key version ${keyVersion} is not supported`)
   }
 }
@@ -134,7 +142,7 @@ export function assertKeyVersionForPurpose(
  * Logs the key version 1 deprecation warning, once per process.
  */
 export function warnIfKeyVersion1(keyVersion: number): void {
-  if (keyVersion === 1 && !keyVersion1WarningShown) {
+  if (keyVersion === LEGACY_MPC_KEY_VERSION_1 && !keyVersion1WarningShown) {
     keyVersion1WarningShown = true
     console.warn(KEY_VERSION_1_WARNING)
   }
@@ -156,8 +164,8 @@ export function buildDerivationPath(args: {
     chainId === KDF_CHAIN_IDS.ETHEREUM ? args.sender.toLowerCase() : args.sender
   assertKeyVersionForPurpose(keyVersion, purpose)
 
-  if (keyVersion === 2) {
-    const prefix = `${KEY_VERSION_2_DERIVATION_PREFIX}:2:${purpose}:${chainId}`
+  if (keyVersion === MPC_KEY_VERSION_2) {
+    const prefix = `${KEY_VERSION_2_DERIVATION_PREFIX}:${keyVersion}:${purpose}:${chainId}`
     switch (purpose) {
       case KEY_PURPOSES.PLAIN:
       case KEY_PURPOSES.BIDIRECTIONAL:
@@ -171,14 +179,16 @@ export function buildDerivationPath(args: {
     }
   }
 
-  if (keyVersion === 1) {
+  if (keyVersion === LEGACY_MPC_KEY_VERSION_1) {
     switch (purpose) {
       case KEY_PURPOSES.PLAIN:
         return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${sender}:${path}`
       case KEY_PURPOSES.SYSTEM:
         return `${KEY_VERSION_1_DERIVATION_PREFIX}:${chainId}:${KEY_VERSION_1_SYSTEM_SENDER}:${path}`
       default:
-        throw new Error('key version 1: predates bidirectional keys')
+        throw new Error(
+          `key version ${keyVersion}: predates bidirectional keys`
+        )
     }
   }
 
@@ -249,18 +259,21 @@ export function deriveChildPublicKey(
 }
 
 /**
- * Derives the key a contract verifies bidirectional responses with, always at key version 2.
+ * Derives the key a contract verifies bidirectional responses with.
+ *
+ * @throws When the key version has no attestation key
  */
 export function deriveAttestationPublicKey(
   rootPublicKey: UncompressedPubKeySEC1,
   sender: string,
-  chainId: string
+  chainId: string,
+  keyVersion: number
 ): UncompressedPubKeySEC1 {
   return derivePublicKeyByPurpose({
     rootPublicKey,
     purpose: KEY_PURPOSES.ATTESTATION,
     chainId,
-    keyVersion: 2,
+    keyVersion,
     sender,
     path: '',
   })

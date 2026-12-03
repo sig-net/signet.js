@@ -100,7 +100,8 @@ deprecated and logs a warning. This SDK requires key version 2 for bidirectional
 attestation keys: any other key version throws.
 
 - `utils.cryptography.derivePublicKeyByPurpose` derives the key of any purpose and key version.
-- `utils.cryptography.deriveAttestationPublicKey` derives the attestation key of a sender.
+- `utils.cryptography.deriveAttestationPublicKey` derives the attestation key of a sender at a
+  key version.
 - `getDerivedPublicKey` of a contract and `deriveAddressAndPublicKey` of a chain adapter take an
   optional `purpose` after the key version, `plain` when it is left out.
 
@@ -117,7 +118,7 @@ const bidirectionalKey = utils.cryptography.derivePublicKeyByPurpose({
   rootPublicKey,
   purpose: constants.KEY_PURPOSES.BIDIRECTIONAL,
   chainId,
-  keyVersion: 2,
+  keyVersion: constants.MPC_KEY_VERSION_2,
   sender,
   path: 'vault',
 })
@@ -125,7 +126,8 @@ const bidirectionalKey = utils.cryptography.derivePublicKeyByPurpose({
 const attestationKey = utils.cryptography.deriveAttestationPublicKey(
   rootPublicKey,
   sender,
-  chainId
+  chainId,
+  constants.MPC_KEY_VERSION_2
 )
 ```
 
