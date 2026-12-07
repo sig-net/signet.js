@@ -13,11 +13,11 @@ import { fileURLToPath } from 'node:url'
 const SOURCES = {
   'midnight-integration': {
     repo: 'sig-net/midnight-integration',
-    commit: '40dbbf173e5bbb156d776f7f0546b3fb79f49342',
+    commit: 'a9a737a57ae8002b901499dcaf573b3fa833eb9a',
   },
   'midnight-examples': {
     repo: 'sig-net/midnight-examples',
-    commit: '9800be881d2a95bcc9c4bd710769b079ca9275f4',
+    commit: '58bfdeaa36243350c40b2e91719bd7961c4acf51',
   },
 }
 
