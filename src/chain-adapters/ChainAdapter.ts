@@ -1,3 +1,4 @@
+import type { KeyPurpose } from '@constants'
 import type { KeyDerivationPath, HashToSign, RSVSignature } from '@types'
 
 export abstract class ChainAdapter<TransactionRequest, UnsignedTransaction> {
@@ -15,16 +16,19 @@ export abstract class ChainAdapter<TransactionRequest, UnsignedTransaction> {
   }>
 
   /**
-   * Uses Sig Network Key Derivation Function to derive the address and public key. from a signer ID and string path.
+   * Uses Sig Network Key Derivation Function to derive the address and public key from a signer ID and string path.
    *
    * @param predecessor - The id/address of the account requesting signature
    * @param path - The string path used to derive the key
+   * @param keyVersion - Key version of the key, which must be 2
+   * @param purpose - Purpose of the key
    * @returns Promise resolving to the derived address and public key
    */
   abstract deriveAddressAndPublicKey(
     predecessor: string,
     path: KeyDerivationPath,
-    keyVersion: number
+    keyVersion: number,
+    purpose: KeyPurpose
   ): Promise<{
     address: string
     publicKey: string

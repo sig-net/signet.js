@@ -7,7 +7,7 @@ import { SigningStargateClient } from '@cosmjs/stargate'
 import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { describe, it, expect, beforeAll } from 'vitest'
 
-import { chainAdapters } from '../../../src'
+import { chainAdapters, constants } from '../../../src'
 import {
   COSMOS_RPC_URL,
   COSMOS_REST_URL,
@@ -17,7 +17,7 @@ import {
 } from '../../utils/test-utils'
 
 const MPC_PATH = 'e2e-cosmos'
-const MPC_KEY_VERSION = 1
+const MPC_KEY_VERSION = constants.LATEST_MPC_KEY_VERSION
 const SEND_AMOUNT = '1000'
 
 // Pre-funded test account from docker/cosmos/Dockerfile
@@ -45,7 +45,8 @@ describe('Cosmos E2E broadcast (local node via Sepolia MPC)', () => {
     const derived = await cosmos.deriveAddressAndPublicKey(
       account.address,
       MPC_PATH,
-      MPC_KEY_VERSION
+      MPC_KEY_VERSION,
+      constants.KEY_PURPOSES.PLAIN
     )
     mpcDerivedAddress = derived.address
     mpcPublicKey = derived.publicKey

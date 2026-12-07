@@ -10,6 +10,7 @@ import type {
 } from '@chain-adapters/Bitcoin/types'
 import { parseBTCNetwork } from '@chain-adapters/Bitcoin/utils'
 import { ChainAdapter } from '@chain-adapters/ChainAdapter'
+import type { KeyPurpose } from '@constants'
 import type { BaseChainSignatureContract } from '@contracts/ChainSignatureContract'
 import type { HashToSign, RSVSignature, KeyDerivationPath } from '@types'
 import { cryptography } from '@utils'
@@ -175,12 +176,14 @@ export class Bitcoin extends ChainAdapter<
   async deriveAddressAndPublicKey(
     predecessor: string,
     path: KeyDerivationPath,
-    keyVersion: number
+    keyVersion: number,
+    purpose: KeyPurpose
   ): Promise<{ address: string; publicKey: string }> {
     const uncompressedPubKey = await this.contract.getDerivedPublicKey({
       path,
       predecessor,
       keyVersion,
+      purpose,
     })
 
     if (!uncompressedPubKey) {

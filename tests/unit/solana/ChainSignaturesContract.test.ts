@@ -2,6 +2,7 @@ import { type AnchorProvider } from '@coral-xyz/anchor'
 import { type Connection, PublicKey, Transaction } from '@solana/web3.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LATEST_MPC_KEY_VERSION } from '../../../src/constants'
 import { ChainSignatureContract } from '../../../src/contracts/solana/ChainSignaturesContract'
 import { SolanaEventPoller } from '../../../src/contracts/solana/SolanaEventPoller'
 
@@ -108,7 +109,7 @@ describe('response window', () => {
     const signed = contract.sign({
       payload: Array(32).fill(1),
       path: '',
-      key_version: 0,
+      key_version: LATEST_MPC_KEY_VERSION,
     })
     void signed.catch(() => undefined)
     await vi.advanceTimersByTimeAsync(200_000)
