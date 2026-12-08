@@ -17,7 +17,7 @@ const SOURCES = {
   },
   'midnight-examples': {
     repo: 'sig-net/midnight-examples',
-    commit: '58bfdeaa36243350c40b2e91719bd7961c4acf51',
+    commit: 'a3e1d44ab9b7b612621c2118850e3ede47595bbc',
   },
 }
 

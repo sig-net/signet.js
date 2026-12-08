@@ -1,4 +1,4 @@
-{/* Imported from sig-net/midnight-examples examples/erc20-vault/README.md at 58bfdeaa36243350c40b2e91719bd7961c4acf51 by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
+{/* Imported from sig-net/midnight-examples examples/erc20-vault/README.md at a3e1d44ab9b7b612621c2118850e3ede47595bbc by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
 
 # ERC20 Vault
 
@@ -55,12 +55,12 @@ non-refundable fee in the surrendered vault token on top of the principal,
 read per token and action from `allowedTokens` and minted straight to the fee
 recipient `initialise` names. A failed or unviable request re-mints the
 principal alone, so a request guaranteed to revert costs its sender the fee:
-[design proposal 001](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/docs/design-proposals/001-take-fees-on-vault-operations/README.md)
+[design proposal 001](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/docs/design-proposals/001-take-fees-on-vault-operations/README.md)
 holds the reasoning and the residual risk.
 
 ## The actors
 
-![ERC20 vault actor map](https://raw.githubusercontent.com/sig-net/midnight-examples/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/docs/actor-map.drawio.png)
+![ERC20 vault actor map](https://raw.githubusercontent.com/sig-net/midnight-examples/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/docs/actor-map.drawio.png)
 
 The actor map lays out every actor in the example and the vault contract's
 anatomy: its exported circuits, its witness and its exported ledger fields.
@@ -236,7 +236,7 @@ Integrating the vault with the Sig Network MPC consists of 4 once-off
 **setup** steps, run once per vault deployment, after which each flow runs its
 own per-request **runtime** steps, documented flow by flow in the walkthrough
 pages listed under [The flows](/midnight/erc20-vault#the-flows). Each Compact snippet is abridged
-from [`contract/src/erc20-vault.compact`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract/src/erc20-vault.compact),
+from [`contract/src/erc20-vault.compact`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact),
 which is laid out in banner sections: `Configuration`, the admin sections
 that send no EVM transaction (`Initialisation`, `Gas settings`, `Allowed tokens`), the
 `Request queue` every action shares, the admin actions that do
@@ -245,7 +245,7 @@ that send no EVM transaction (`Initialisation`, `Gas settings`, `Allowed tokens`
 declaration and circuit names of the code it abridges, so searching one of
 those names reaches the full code in its section. Each off-chain snippet has
 an executable counterpart in
-[`integration-tests/src/flows/`](https://github.com/sig-net/midnight-examples/tree/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/integration-tests/src/flows), the example's
+[`integration-tests/src/flows/`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows), the example's
 executable documentation.
 
 ### Setup step 1: add the protocol dependencies
@@ -258,8 +258,8 @@ The contract package's dependency list is the minimal integration surface:
   "@midnight-ntwrk/compact-runtime": "0.21.0",
   "@midnight-ntwrk/midnight-js": "5.0.0",
   "@midnight-ntwrk/midnight-js-protocol": "5.0.0",
-  "@sig-net/midnight": "0.26.0-rc.16",
-  "@sig-net/midnight-signer": "0.26.0-rc.16"
+  "@sig-net/midnight": "0.26.0",
+  "@sig-net/midnight-signer": "0.26.0"
 }
 ```
 
@@ -269,7 +269,7 @@ derivation helpers used off-chain. `@sig-net/midnight-signer` supplies the
 Signet signer's compiled artefacts, which the vault's cross-contract calls
 link against. The Midnight packages are what the generated module, the
 provider types and the vault's flush helpers
-([`contract/src/vault-queue.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract/src/vault-queue.ts)) import.
+([`contract/src/vault-queue.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/vault-queue.ts)) import.
 
 ### Setup step 2: import the Signet module and compile
 
@@ -291,7 +291,7 @@ ln -sfn ../../../../../node_modules/@sig-net/midnight-signer/dist/managed \
   src/managed/SignetSigner
 ```
 
-This is `yarn compile:zk` in [`contract/package.json`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract/package.json).
+This is `yarn compile:zk` in [`contract/package.json`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/package.json).
 The plain `compile` variant adds `--skip-zk` for fast iteration without
 generating proving keys.
 
@@ -349,7 +349,7 @@ Each request carries one schema, the ABI field list the MPC decodes its EVM
 return data with. The attested bytes derive from it: the MPC maps each decoded
 value to its Compact type and Borsh-serialises the result, which the settle
 circuit reads back in-circuit. The exported schema circuits in [the
-contract](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract/src/erc20-vault.compact) supply the off-chain routing values.
+contract](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) supply the off-chain routing values.
 The `respondSerializationSchema` field of every request is reserved and pinned
 to `Bytes<0>`.
 
@@ -374,7 +374,7 @@ every verdict.
 
 The mapping from ABI types to Compact types is documented in the protocol
 repository's [Output Recovery and Serialisation](/midnight/protocol-flow#output-recovery-and-serialisation).
-The local stack uses the fakenet image pinned in [Docker Compose](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/docker-compose.yaml).
+The local stack uses the fakenet image pinned in [Docker Compose](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/docker-compose.yaml).
 
 Three vault-specific points:
 
@@ -397,10 +397,10 @@ Three vault-specific points:
   The compiler records the same paths as each field's "index" in the compiled
   `contract-info.json`, and a ledger declaration change re-chunks the tree, so
   re-read them there and update every notification vector in the same change.
-  [`contract/tests/ledger-paths.test.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract/tests/ledger-paths.test.ts)
+  [`contract/tests/ledger-paths.test.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/tests/ledger-paths.test.ts)
   pins every exported path, and a literal copy of the path each notification
   vector names, to the compiled index, so a re-chunk fails a unit test.
-- The deploy tooling ([`deploy/src/deploy-vault.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/deploy/src/deploy-vault.ts)) computes
+- The deploy tooling ([`deploy/src/deploy-vault.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/deploy/src/deploy-vault.ts)) computes
   `deployerCommitment` off-chain by calling the compiled `userCommitment`
   circuit over the deployer's secret, never a TypeScript re-implementation.
 
@@ -468,7 +468,7 @@ block `EVM_RPC_URL` reports, and zero when neither is set.
 
 The gate prevents front-running: nobody else can initialise the vault to
 point at their own address, chain or key. Flow function:
-[`initialise.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/integration-tests/src/flows/initialise.ts). The setup
+[`initialise.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows/initialise.ts). The setup
 pipeline derives and prints all three derived values as `EVM_VAULT_ADDRESS`,
 `EVM_USER_ADDRESS` and `MPC_RESPONSE_KEY`.
 
@@ -498,7 +498,7 @@ const vault = await findDeployedContract(providers, {
 A start circuit only queues its request, and a queue circuit only queues its
 attestation: neither moves until a `flushQueue` carries it. The contract
 package publishes the client side of the flush in
-[`contract/src/vault-queue.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract/src/vault-queue.ts): `flushPending`
+[`contract/src/vault-queue.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/vault-queue.ts): `flushPending`
 fills one flush from the ledger, the items its caller names first, and
 `flushUntil` flushes until a ledger predicate holds, retrying a flush that
 loses its race to another. `queuedRequestIndex` and `flushedRequestIndex` return
@@ -515,9 +515,9 @@ the deposit round trip, from funding the deposit account through
 
 | Package | What it is |
 |---|---|
-| [`contract/`](https://github.com/sig-net/midnight-examples/tree/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract) | The Compact contract (`src/erc20-vault.compact`), its witnesses, and the curated environment-agnostic export surface a client uses: circuit-id/private-state/provider types, ledger reads, the vault's flush helpers and the EVM constants, all browser-safe. Plus simulator unit tests. Its runtime dependencies are the SDK (`@sig-net/midnight`, `@sig-net/midnight-signer`) plus the three Midnight packages the generated module, the provider types and the flush helpers import (`@midnight-ntwrk/compact-runtime`, `@midnight-ntwrk/midnight-js`, `@midnight-ntwrk/midnight-js-protocol`). |
-| [`deploy/`](https://github.com/sig-net/midnight-examples/tree/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/deploy) | Deploying and post-deploy initialisation: the split base-deploy-plus-maintenance-adds, the deployer-gated `initialise`, and the configuration those resolve, as typed functions taking an environment map plus thin CLI entrypoints over them, so a hand-run deploy and the e2e setup execute identical code. Also the Node half of the vault's client surface those flows and the integration tests share: the compiled-contract binding over the contract package's compiler output, and the midnight-js provider set built around a wallet. Everything here needs Node, which is why it is not in the contract package. |
-| [`integration-tests/`](https://github.com/sig-net/midnight-examples/tree/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/integration-tests) | The executable documentation: typed in-process flow functions (`src/flows/`) driving every runtime step above, the setup pipeline that deploys the whole stack, and the e2e specs. The EVM leg runs against a Sepolia fork, so the flows use real USDC (and Aave's USDC for the lending flows) dealt to the derived accounts with anvil cheatcodes, and swaps buy real EURC. |
+| [`contract/`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract) | The Compact contract (`src/erc20-vault.compact`), its witnesses, and the curated environment-agnostic export surface a client uses: circuit-id/private-state/provider types, ledger reads, the vault's flush helpers and the EVM constants, all browser-safe. Plus simulator unit tests. Its runtime dependencies are the SDK (`@sig-net/midnight`, `@sig-net/midnight-signer`) plus the three Midnight packages the generated module, the provider types and the flush helpers import (`@midnight-ntwrk/compact-runtime`, `@midnight-ntwrk/midnight-js`, `@midnight-ntwrk/midnight-js-protocol`). |
+| [`deploy/`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/deploy) | Deploying and post-deploy initialisation: the split base-deploy-plus-maintenance-adds, the deployer-gated `initialise`, and the configuration those resolve, as typed functions taking an environment map plus thin CLI entrypoints over them, so a hand-run deploy and the e2e setup execute identical code. Also the Node half of the vault's client surface those flows and the integration tests share: the compiled-contract binding over the contract package's compiler output, and the midnight-js provider set built around a wallet. Everything here needs Node, which is why it is not in the contract package. |
+| [`integration-tests/`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests) | The executable documentation: typed in-process flow functions (`src/flows/`) driving every runtime step above, the setup pipeline that deploys the whole stack, and the e2e specs. The EVM leg runs against a Sepolia fork, so the flows use real USDC (and Aave's USDC for the lending flows) dealt to the derived accounts with anvil cheatcodes, and swaps buy real EURC. |
 
 ## Running it
 
@@ -583,7 +583,7 @@ directory the e2e suite proves with, so `yarn compile:erc20-vault:zk` is
 required again before the next e2e run.
 
 **TIP:** If you are using Claude Code you can ask it to run these tests for
-you using this [skill](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/.claude/skills/e2e/SKILL.md). It knows the whole
+you using this [skill](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/.claude/skills/e2e/SKILL.md). It knows the whole
 operational runbook (rerun vs redeploy modes, the fakenet responder hand-off,
 failure recovery) and will drive it for you.
 
@@ -730,7 +730,7 @@ What differs from the local loop:
   `deposit-withdrawal-failure-refund`, `deposit-claimant-not-caller`,
   `false-claimer`, `supply-refund-e2e` and `redeem-refund-e2e` drain the
   vault's EVM account with a vault key re-derived from `MPC_ROOT_KEY`
-  ([`integration-tests/src/fakenet-vault-account.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/integration-tests/src/fakenet-vault-account.ts)),
+  ([`integration-tests/src/fakenet-vault-account.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/fakenet-vault-account.ts)),
   which only a fakenet run holds.
 
 Bring up only the `proof-server` service of the compose file (the node, indexer
@@ -785,7 +785,7 @@ The order matters and is not symmetric. Ledger state cannot be added after
 deploy, so the base transaction must carry the final ledger declarations even
 for circuits it does not register yet. Circuits can be added at any time.
 
-[`deploy/src/deploy-vault.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/deploy/src/deploy-vault.ts) performs both phases
+[`deploy/src/deploy-vault.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/deploy/src/deploy-vault.ts) performs both phases
 and is the only implementation. It is a typed function taking an environment
 map. `yarn deploy:erc20-vault`, `yarn deploy-initialise:erc20-vault` and the
 e2e setup pipeline all run it in-process, and `yarn resume-deploy:erc20-vault`
@@ -893,7 +893,7 @@ refuses to start.
 ### Deploying from CI
 
 The manually dispatched
-[`erc20-vault-deploy` workflow](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/.github/workflows/erc20-vault-deploy.yml)
+[`erc20-vault-deploy` workflow](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/.github/workflows/erc20-vault-deploy.yml)
 runs that same `yarn deploy-initialise:erc20-vault` against a chosen network at
 a chosen `erc20-vault-v*` release tag. Each network is a GitHub environment of
 the same name carrying the per-network secrets and variables (the workflow's
@@ -905,7 +905,7 @@ failed after that point, the PR says to run it by hand before merging).
 ## The e2e suite
 
 Fourteen e2e specs run serially in a pinned order (`FILE_ORDER` in
-[`integration-tests/vitest.config.ts`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/integration-tests/vitest.config.ts)).
+[`integration-tests/vitest.config.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/vitest.config.ts)).
 `happy-day-e2e` runs first because it initialises the vault, and allows the
 ERC20s, that the later flows build on, and `approve-e2e` runs before the swap and lending specs
 because it grants the allowances they draw on.
@@ -981,7 +981,7 @@ Recover with
 re-posts the missing responses), then rerun with the resume var as above.
 
 **TIP:** If you are using Claude Code you can ask it to run the suite for you
-using this [skill](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/.claude/skills/e2e/SKILL.md). It will handle the
+using this [skill](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/.claude/skills/e2e/SKILL.md). It will handle the
 proof server restarts and resume vars between failures for you.
 
 # Vault Operator Guidelines
@@ -1028,7 +1028,7 @@ change:
 yarn set-token-fees:erc20-vault
 ```
 
-[Residual Risk](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/docs/design-proposals/001-take-fees-on-vault-operations/README.md#residual-risk)
+[Residual Risk](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/docs/design-proposals/001-take-fees-on-vault-operations/README.md#residual-risk)
 in design proposal 001 explains how a fee drifts below the cost.
 
 ## Whitelisting
@@ -1109,9 +1109,9 @@ erc20-vault example:
 
 | Package | Directory | What a consumer gets |
 | ------- | --------- | -------------------- |
-| `@sig-net/midnight-examples-erc20-vault-contract` | [`contract/`](https://github.com/sig-net/midnight-examples/tree/58bfdeaa36243350c40b2e91719bd7961c4acf51/examples/erc20-vault/contract) | The contract's export surface, its compiled `managed/` assets minus the prover keys (the generated module, the binary zkir, the verifier keys, the integrity manifest, and the signet callee's generated module), the `.compact` source, and the `erc20-vault-zk-assets` bin that regenerates the prover keys (see [Regenerating the zk assets](/midnight/erc20-vault#regenerating-the-zk-assets)) |
+| `@sig-net/midnight-examples-erc20-vault-contract` | [`contract/`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract) | The contract's export surface, its compiled `managed/` assets minus the prover keys (the generated module, the binary zkir, the verifier keys, the integrity manifest, and the signet callee's generated module), the `.compact` source, and the `erc20-vault-zk-assets` bin that regenerates the prover keys (see [Regenerating the zk assets](/midnight/erc20-vault#regenerating-the-zk-assets)) |
 
-The deploy package and [`packages/lib`](https://github.com/sig-net/midnight-examples/tree/58bfdeaa36243350c40b2e91719bd7961c4acf51/packages/lib) it runs on stay
+The deploy package and [`packages/lib`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/packages/lib) it runs on stay
 private: they are consumed only inside this workspace, by the entrypoints and
 the integration tests.
 
@@ -1139,7 +1139,7 @@ prefix. The tag carries the example name, the npm version does not:
    ```
 
 3. The tag starts the
-   [`erc20-vault-publish`](https://github.com/sig-net/midnight-examples/blob/58bfdeaa36243350c40b2e91719bd7961c4acf51/.github/workflows/erc20-vault-publish.yml)
+   [`erc20-vault-publish`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/.github/workflows/erc20-vault-publish.yml)
    workflow under the `npm-publish` environment. Give that environment
    required reviewers in the repository settings and nothing reaches npm
    until someone approves the run.
