@@ -1,4 +1,4 @@
-{/* Generated from sig-net/midnight-integration packages/signet-midnight/src at 40dbbf173e5bbb156d776f7f0546b3fb79f49342 by docs/scripts/import-midnight-docs.mjs. Edit the TSDoc comments there. */}
+{/* Generated from sig-net/midnight-integration packages/signet-midnight/src at 6449f851aee2227ca0f073d6c4a567f0b9630770 by docs/scripts/import-midnight-docs.mjs. Edit the TSDoc comments there. */}
 
 # TypeScript Reference
 
@@ -447,9 +447,8 @@ const SELECTOR_BYTES = 4;
 
 ### `SIGNET_DEFAULT_KEY_VERSION`
 
-The MPC signing key version (`keyVersion` field value), the only one the MPC
-serves bidirectional requests at: `constructSignBidirectionalEventV1`
-requires exactly this value.
+The MPC signing key version (`keyVersion` field value), the only one
+`constructSignBidirectionalEventV1` accepts.
 
 ```ts
 const SIGNET_DEFAULT_KEY_VERSION = 2n;

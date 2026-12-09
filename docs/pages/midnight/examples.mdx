@@ -1,4 +1,4 @@
-{/* Imported from sig-net/midnight-examples README.md at 9800be881d2a95bcc9c4bd710769b079ca9275f4 by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
+{/* Imported from sig-net/midnight-examples README.md at a3e1d44ab9b7b612621c2118850e3ede47595bbc by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
 
 # Midnight Contracts Calling Foreign Chains with Sig Network
 
@@ -32,9 +32,9 @@ If you are looking for the parts of the Sig Network stack that these examples ar
 
 # Examples
 
-Each example is a directory under [`examples/`](https://github.com/sig-net/midnight-examples/tree/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples) holding up to three packages, split by what the code is: `contract` (required), plus `deploy` and `integration-tests` as warranted.
+Each example is a directory under [`examples/`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples) holding up to three packages, split by what the code is: `contract` (required), plus `deploy` and `integration-tests` as warranted.
 
-The examples are what integrators read and copy. Shared repo-private plumbing lives under [`packages/`](https://github.com/sig-net/midnight-examples/tree/9800be881d2a95bcc9c4bd710769b079ca9275f4/packages): `lib` holds the runtime helpers the examples import (wallets, providers, transaction build and submit), and `test-harness` the test-only utilities behind the e2e suites (stack bring-up, wallet funding, the setup pipeline).
+The examples are what integrators read and copy. Shared repo-private plumbing lives under [`packages/`](https://github.com/sig-net/midnight-examples/tree/a3e1d44ab9b7b612621c2118850e3ede47595bbc/packages): `lib` holds the runtime helpers the examples import (wallets, providers, transaction build and submit), and `test-harness` the test-only utilities behind the e2e suites (stack bring-up, wallet funding, the setup pipeline).
 
 > ## ⚠️ CAUTION ⚠️
 >
@@ -51,7 +51,7 @@ This Sig Network Protocol Flow brings foreign blockchain assets and functionalit
 
 The protocol is best understood in 5 steps:
 
-![The sign bidirectional protocol flow: five steps between a dApp, contracts on Midnight, the Sig Network MPC and a foreign blockchain](https://raw.githubusercontent.com/sig-net/midnight-examples/9800be881d2a95bcc9c4bd710769b079ca9275f4/docs/sign-bidirectional-flow.drawio.png)
+![The sign bidirectional protocol flow: five steps between a dApp, contracts on Midnight, the Sig Network MPC and a foreign blockchain](https://raw.githubusercontent.com/sig-net/midnight-examples/a3e1d44ab9b7b612621c2118850e3ede47595bbc/docs/sign-bidirectional-flow.drawio.png)
 
 1. A user interacts with a dApp, which starts a cross chain interaction by calling a circuit on a contract on Midnight that has integrated with Sig Network.
 2. The MPC network, watching for events on the Signer contract, picks up the emitted **SignBidirectionalEvent** (which carries the **SignBidirectionalEventNotification**) and honours the signature request it points to.
@@ -155,7 +155,7 @@ Scripts targeting a particular example carry that example's directory name in fu
 
 The e2e integration test suites need a local stack of services. To bring it up:
 
-1. Populate a minimal `.env` file at the root of the repository with at least the `SEPOLIA_FORK_RPC_URL` variable, an archive-capable Sepolia RPC (see [`.env.example`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/.env.example)).
+1. Populate a minimal `.env` file at the root of the repository with at least the `SEPOLIA_FORK_RPC_URL` variable, an archive-capable Sepolia RPC (see [`.env.example`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/.env.example)).
 2. Run `docker compose up -d` from the root of the repository.
 
 With the stack running, each example's e2e suite runs from the root:

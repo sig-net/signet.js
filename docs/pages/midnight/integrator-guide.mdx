@@ -1,4 +1,4 @@
-{/* Imported from sig-net/midnight-integration README.md at 40dbbf173e5bbb156d776f7f0546b3fb79f49342 by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
+{/* Imported from sig-net/midnight-integration README.md at 6449f851aee2227ca0f073d6c4a567f0b9630770 by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
 
 # Integrator Guide
 
@@ -111,8 +111,8 @@ Do not derive the path by hand: the compiler records it in your compiled artifac
 
 The two caller contracts in the `sig-net/midnight-integration` repository are worked examples of each case:
 
-- [`packages/test-caller-contract`](https://github.com/sig-net/midnight-integration/tree/40dbbf173e5bbb156d776f7f0546b3fb79f49342/packages/test-caller-contract): the flat case, where its 9-field ledger stores the bool-schema request map at field 3 and a second map at field 6, so notifications carry depth `1` and path `[3, 0, 0, 0]` or `[6, 0, 0, 0]`.
-- [`packages/test-caller-contract-20-field`](https://github.com/sig-net/midnight-integration/tree/40dbbf173e5bbb156d776f7f0546b3fb79f49342/packages/test-caller-contract-20-field): the chunked case, where its 20 fields split 5 + 15, so the map at field 19 packs as depth `2` and path `[1, 14, 0, 0]`.
+- [`packages/test-caller-contract`](https://github.com/sig-net/midnight-integration/tree/6449f851aee2227ca0f073d6c4a567f0b9630770/packages/test-caller-contract): the flat case, where its 9-field ledger stores the bool-schema request map at field 3 and a second map at field 6, so notifications carry depth `1` and path `[3, 0, 0, 0]` or `[6, 0, 0, 0]`.
+- [`packages/test-caller-contract-20-field`](https://github.com/sig-net/midnight-integration/tree/6449f851aee2227ca0f073d6c4a567f0b9630770/packages/test-caller-contract-20-field): the chunked case, where its 20 fields split 5 + 15, so the map at field 19 packs as depth `2` and path `[1, 14, 0, 0]`.
 
 ## Runtime
 
@@ -178,7 +178,7 @@ const expectedSigner = deriveEvmAddress(
 
 Keep one reader for the life of the client and poll through it. Per request it remembers the indexer event it has read up to, so each later poll resumes from that event's block and skips the events it has already read. It also keeps the distinct responses it has read (a post repeated byte for byte is one candidate) with each one's verification outcome, so no response is verified twice, however many invalid posts a third party leaves under your request id. Once a valid response has been read, the verifying getters return it without another scan.
 
-> **mpcRootPublicKey** is the root public key of the MPC network. On a local stack there is no fixed value: the `sig-net/midnight-integration` [integration-test setup](https://github.com/sig-net/midnight-integration/tree/40dbbf173e5bbb156d776f7f0546b3fb79f49342/packages/integration-tests) generates a fresh `MPC_ROOT_KEY`, prints it during setup and appends it to the `.env` at the root of that repository. For the public networks (preview, preprod, mainnet) the fixed values are published in `@sig-net/midnight` via `getMpcRootPublicKey`, as `0x04…` uncompressed SEC1 hex. Every key entry point (`deriveEvmAddress`, `deriveMidnightResponseKey`, `parseSecp256k1PublicKey`) also accepts NEAR's `secp256k1:<base58>` spelling, the one signet.js and the MPC operators currently publish keys in, and `normaliseSecp256k1PublicKey` converts any spelling to the canonical one.
+> **mpcRootPublicKey** is the root public key of the MPC network. On a local stack there is no fixed value: the `sig-net/midnight-integration` [integration-test setup](https://github.com/sig-net/midnight-integration/tree/6449f851aee2227ca0f073d6c4a567f0b9630770/packages/integration-tests) generates a fresh `MPC_ROOT_KEY`, prints it during setup and appends it to the `.env` at the root of that repository. For the public networks (preview, preprod, mainnet) the fixed values are published in `@sig-net/midnight` via `getMpcRootPublicKey`, as `0x04…` uncompressed SEC1 hex. Every key entry point (`deriveEvmAddress`, `deriveMidnightResponseKey`, `parseSecp256k1PublicKey`) also accepts NEAR's `secp256k1:<base58>` spelling, the one signet.js and the MPC operators currently publish keys in, and `normaliseSecp256k1PublicKey` converts any spelling to the canonical one.
 >
 > **responderContractAddress** is the address of the deployed Signet responder contract. On a local stack the same setup deploys a fresh responder, prints the address as `MIDNIGHT_RESPONDER_CONTRACT_ADDRESS` and appends it to `.env`. For the public networks the addresses are published in `@sig-net/midnight` via `getResponderContractAddress`.
 

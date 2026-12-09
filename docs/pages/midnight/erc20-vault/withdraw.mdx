@@ -1,4 +1,4 @@
-{/* Imported from sig-net/midnight-examples examples/erc20-vault/docs/withdraw/withdraw.md at 9800be881d2a95bcc9c4bd710769b079ca9275f4 by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
+{/* Imported from sig-net/midnight-examples examples/erc20-vault/docs/withdraw/withdraw.md at a3e1d44ab9b7b612621c2118850e3ede47595bbc by docs/scripts/import-midnight-docs.mjs. Edit it there. */}
 
 # Withdraw
 
@@ -31,7 +31,7 @@ through is described in [Contention handling](/midnight/erc20-vault/contention-h
 The round trip runs from the caller surrendering their vault tokens on
 Midnight to the complete call that closes the request. There is no fund step:
 the ERC20 to move already sits in the vault's own EVM account, pinned at
-initialise as [`vaultEvmAddress`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact).
+initialise as [`vaultEvmAddress`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact).
 Every step runs as it does for a [deposit](/midnight/erc20-vault/deposit), which
 describes the shared machinery in full, with three differences: the start burns
 the surrendered vault coin, the vault's own account signs the transfer, so the
@@ -39,25 +39,25 @@ flush assigns its nonce, and the complete circuit re-mints the surrendered
 value when the MPC attests that the transfer failed, was unviable, or returned
 false.
 
-![Withdraw flow](https://raw.githubusercontent.com/sig-net/midnight-examples/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/docs/withdraw/withdraw.drawio.png)
+![Withdraw flow](https://raw.githubusercontent.com/sig-net/midnight-examples/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/docs/withdraw/withdraw.drawio.png)
 
 As illustrated, the flow comprises 9 steps:
 
 - **1.** startWithdraw(...) burns the surrendered coin and queues the request
   - The caller surrenders a shielded **vault coin** worth the withdraw amount
     plus that ERC20's withdraw fee, read from
-    [`allowedTokens`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact). [`startWithdraw`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) checks
+    [`allowedTokens`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact). [`startWithdraw`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) checks
     the coin's colour is that ERC20's vault token
-    ([`vaultTokenDomainSeparator`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact))
-    and [`takeFee`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) burns it: `receiveShielded` assigns the coin to the
+    ([`vaultTokenDomainSeparator`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact))
+    and [`takeFee`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) burns it: `receiveShielded` assigns the coin to the
     contract, then `sendImmediateShielded` sends its full value to the shielded
     burn address. Both calls are needed, as a contract can only spend coins it
     owns. Vault tokens are IOUs, and a failed withdrawal re-mints them.
   - The fee is non-refundable: `takeFee` mints it, of the same colour, to
-    [`feeRecipientCoinPublicKey`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) under the public nonce
-    [`feeMintNonce`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) derives from the surrendered coin's nonce, and the circuit
-    records it as `fee` in [`WithdrawArgs`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact). Why the vault charges it is
-    [design proposal 001](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/docs/design-proposals/001-take-fees-on-vault-operations/README.md).
+    [`feeRecipientCoinPublicKey`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) under the public nonce
+    [`feeMintNonce`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) derives from the surrendered coin's nonce, and the circuit
+    records it as `fee` in [`WithdrawArgs`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact). Why the vault charges it is
+    [design proposal 001](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/docs/design-proposals/001-take-fees-on-vault-operations/README.md).
   - The call is optimistic, and the coin spend IS the authorisation: the wallet
     can only fund the coin from the caller's own balance, so anyone holding
     vault tokens may withdraw to any destination. The amount is bounded to
@@ -65,22 +65,22 @@ As illustrated, the flow comprises 9 steps:
   - The vault's own account signs and pays, so the caller chooses no gas: the
     circuit copies the vault's gas settings (`vaultGasLimits`,
     `vaultMaxFeePerGas`, `vaultMaxPriorityFeePerGas`) into
-    [`withdrawArgsMap`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) beside the
-    [`WithdrawRequest`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact), under a fresh
+    [`withdrawArgsMap`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) beside the
+    [`WithdrawRequest`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact), under a fresh
     random input index.
   - It queues the entry in `inputRequestBuffer` with `useNextVaultAccountNonce` set and a
     placeholder nonce of 0, plus the
-    [`ownershipCommitment`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) that makes
+    [`ownershipCommitment`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) that makes
     completing the withdrawal, and taking any re-mint, withdrawer-only.
-  - Off chain, [`start-withdraw.ts`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/integration-tests/src/flows/start-withdraw.ts)
+  - Off chain, [`start-withdraw.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows/start-withdraw.ts)
     reads the fee from the ledger, funds the coin from the caller's shielded
     balance and calls the circuit, passing the fee recipient's
-    [`feeRecipientEncryptionPublicKey`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact)
+    [`feeRecipientEncryptionPublicKey`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact)
     so the recipient's wallet discovers the fee coin.
 - **2.** flushQueue(...) assigns the vault nonce and moves the request into the output buffer
-  - A request slot of [`flushQueue`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact)
+  - A request slot of [`flushQueue`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact)
     gives a vault-signed entry the current
-    [`vaultAccountNonce`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) before it
+    [`vaultAccountNonce`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) before it
     computes the request index, then moves the entry into `outputRequestBuffer`
     with `globalLastSeen` as its `lastSeen` and advances the nonce by one.
     Each request whose nonce the flush assigns therefore carries a nonce no
@@ -89,21 +89,21 @@ As illustrated, the flow comprises 9 steps:
     [Vault-signed requests](/midnight/erc20-vault/contention-handling#vault-signed-requests)).
   - The request index covers the assigned nonce, so it exists only after the
     flush: `start-withdraw.ts` flushes through the contract package's
-    [`flushUntil`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/vault-queue.ts) until the entry leaves
+    [`flushUntil`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/vault-queue.ts) until the entry leaves
     the input buffer, then reads the index with
-    [`flushedRequestIndex`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/vault-queue.ts).
+    [`flushedRequestIndex`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/vault-queue.ts).
 - **3.** sendWithdraw(...) records the request and notifies the MPC
-  - [`sendWithdraw`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) builds
+  - [`sendWithdraw`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) builds
     contract-enforced calldata for `transfer(destEvmAddress, amount)` on the
     ERC20 the request names, at the nonce the flush assigned and the gas the
     start copied, under the contract-fixed derivation path `pad(32, "vault")`,
     so the MPC signs with the vault's own account and never with a caller's
     (see [Derived keys and accounts](/midnight/erc20-vault#derived-keys-and-accounts)).
   - It stores the **SignBidirectionalEventV1** in
-    [`bidirectionalWithdrawMap`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) under
+    [`bidirectionalWithdrawMap`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) under
     its request id, maps the id to the request index in `evictionMap`, and calls
     the signet signer's `signBidirectional(...)` with the map's path
-    ([`VAULT_WITHDRAW_REQUESTS_PATH`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/index.ts)).
+    ([`VAULT_WITHDRAW_REQUESTS_PATH`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/index.ts)).
     Anyone may send it, and a second send is refused.
   - Off chain, `start-withdraw.ts` rebuilds the expected record from the
     flushed entry and its stored arguments and asserts its recomputed request
@@ -112,10 +112,10 @@ As illustrated, the flow comprises 9 steps:
   - The MPC reads the recorded request from the vault's ledger, signs the
     transfer with the vault's derived signing key, and posts the signature back
     through the signet responder's `respond(...)`.
-  - [`poll-signature-response.ts`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/integration-tests/src/flows/poll-signature-response.ts)
+  - [`poll-signature-response.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows/poll-signature-response.ts)
     polls the responder's emitted signature events through the SDK's
-    [`SignetRequestResponseReader`](https://github.com/sig-net/midnight-integration/blob/v0.26.0-rc.16/packages/signet-midnight/src/signet-request-response-reader.ts),
-    asking `getVerifiedSignatureRespondedEvent` for a post whose signature
+    [`SignetRequestResponseReader`](https://github.com/sig-net/midnight-integration/blob/v0.26.0/packages/signet-midnight/src/signet-request-response-reader.ts),
+    asking `getSignatureResponseVerdicts` for a post whose signature
     recovers to the expected signer: for a withdrawal, the vault's own
     account, `evmVaultAddress`.
 - **5.** broadcast the transfer to the EVM chain
@@ -124,14 +124,14 @@ As illustrated, the flow comprises 9 steps:
     (`signBidirectionalEventToSignedEvmTransaction`), and broadcasts it,
     moving the tokens out of the vault's own account to the destination the
     request named.
-  - [`broadcast-evm.ts`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/integration-tests/src/flows/broadcast-evm.ts)
+  - [`broadcast-evm.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows/broadcast-evm.ts)
     is idempotent: a transfer already mined short-circuits, a node reporting the
     exact transaction as already seen is tolerated, and a reverted or
     nonce-burned transfer throws.
 - **6.** poll for the MPC's attestation
   - The MPC posts an attestation of the transfer's outcome through the
     signet responder's `respondBidirectional(...)`, and
-    [`poll-respond-bidirectional.ts`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/integration-tests/src/flows/poll-respond-bidirectional.ts)
+    [`poll-respond-bidirectional.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows/poll-respond-bidirectional.ts)
     resolves it exactly as a [deposit](/midnight/erc20-vault/deposit) does: a post
     declaring **`executed`** is checked over the transfer's Borsh-encoded bool (`0x01`
     the transfer went through, `0x00` the ERC20 returned false), and a post
@@ -139,25 +139,25 @@ As illustrated, the flow comprises 9 steps:
     transaction took its nonce) over the EMPTY output. Under `mpc-cache`
     every post is checked over the cached object instead.
   - Selection is by verification alone: the signature against
-    [`mpcResponseKey`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact), the candidate
+    [`mpcResponseKey`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact), the candidate
     against the attested width and hash. Everything resolved here stays
     UNTRUSTED until steps 7 and 9 re-verify it in-circuit.
 - **7.** queue the attestation
-  - [`queue-attestation.ts`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/integration-tests/src/flows/queue-attestation.ts)
+  - [`queue-attestation.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows/queue-attestation.ts)
     submits the verified outcome to
-    [`queueAttestation`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact), whatever its
+    [`queueAttestation`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact), whatever its
     verdict. The circuit verifies the MPC's signature over the output's width
     and hash the event carries, finds the open
     withdrawal through `evictionMap`, requires a block height strictly above
     its `lastSeen`, and queues the
-    [`AttestationRecord`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) in
+    [`AttestationRecord`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) in
     `inputAttestationBuffer`.
 - **8.** flushQueue(...) moves the attestation into the output buffer
   - An attestation slot moves the record into `outputAttestationBuffer` and
     folds its block height into `globalLastSeen`.
 - **9.** completeWithdraw(...) settles on the attested output
   - The withdrawer calls
-    [`completeWithdraw`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/erc20-vault.compact) with the
+    [`completeWithdraw`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/erc20-vault.compact) with the
     request id, the serialised output and a mint nonce. The circuit requires
     the flushed attestation, a block height strictly above the entry's
     `lastSeen` and the caller's ownership commitment, then removes the
@@ -172,7 +172,7 @@ As illustrated, the flow comprises 9 steps:
     nonce derived from the public request id would link the re-minted coin to
     the withdrawal. The fee stays with its recipient on every verdict. On a
     failure the output it is passed is ignored.
-  - [`complete-withdraw.ts`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/integration-tests/src/flows/complete-withdraw.ts)
+  - [`complete-withdraw.ts`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/flows/complete-withdraw.ts)
     queues and flushes the attestation, then calls the circuit with a fresh
     random mint nonce on every verdict.
 
@@ -187,13 +187,13 @@ variable, falling back to the `USER_SEED` bytes when it is unset.
 
 The two polling steps (4 and 6) each build a `SignetRequestResponseReader` over
 the vault and responder pair through
-[`createResponseReader`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/integration-tests/src/vault-context.ts), passing
+[`createResponseReader`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/integration-tests/src/vault-context.ts), passing
 the withdraw map's path. The withdraw-specific piece is the expected signer:
 every withdraw transfer is signed by the vault's own account, whose derivation
 path is the contract-fixed `pad(32, "vault")`. The MPC renders a request's 32
 opaque path bytes as their full-width lowercase hex, padding included, and
 `deriveEvmAddress` takes the same rendering, so the vault's account derives
-from [`VAULT_PATH_HEX`](https://github.com/sig-net/midnight-examples/blob/9800be881d2a95bcc9c4bd710769b079ca9275f4/examples/erc20-vault/contract/src/index.ts).
+from [`VAULT_PATH_HEX`](https://github.com/sig-net/midnight-examples/blob/a3e1d44ab9b7b612621c2118850e3ede47595bbc/examples/erc20-vault/contract/src/index.ts).
 `deriveEvmAddress` derives the vault's EVM account, and
 `deriveMidnightResponseKey` derives the response key: they are the concrete
 functions behind the abstract `keyDerivation(...)` notes on the
