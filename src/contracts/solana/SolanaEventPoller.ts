@@ -4,6 +4,7 @@ import {
   PublicKey,
   type Connection,
   type ConfirmedSignatureInfo,
+  type ParsedTransactionWithMeta,
 } from '@solana/web3.js'
 
 import { CpiEventParser } from './CpiEventParser'
@@ -34,6 +35,13 @@ export interface SolanaEventPollerOptions {
    */
   maxTransactionAgeMs?: number
   recentEventsLimit?: number
+  /**
+   * How far behind the cursor each scan re-lists history (default: 2 minutes,
+   * 0 to disable). An RPC can index a transaction after a newer one, so a scan
+   * that stops at the cursor would never list it. Re-listed transactions that
+   * were already handled are skipped without being fetched again.
+   */
+  rescanWindowMs?: number
 }
 
 export interface PollerWaitOptions {
@@ -49,10 +57,22 @@ export interface PollerWaitOptions {
   afterSignature?: string
 }
 
+// The instructions that answer a request, as Anchor logs them, and the events
+// they emit. A response instruction without one of these events means the RPC
+// served the transaction incompletely.
+const RESPONSE_INSTRUCTION_LOG = 'Program log: Instruction: Respond'
+const RESPONSE_EVENTS: ChainSignaturesEventName[] = [
+  'signatureRespondedEvent',
+  'signatureErrorEvent',
+  'respondBidirectionalEvent',
+]
+
 interface QueuedTransaction {
   info: ConfirmedSignatureInfo
   /** Stamped once on discovery. Retries rotate the entry but never reset it. */
   firstQueuedAt: number
+  /** Served at least once without the logs or events it must carry. */
+  incomplete?: boolean
 }
 
 interface Waiter {
@@ -94,7 +114,17 @@ export class SolanaEventPoller {
   private readonly seen = new Set<string>()
   private cursor?: string
   private initialSlot?: number
-  private scan?: { head?: string; before?: string }
+  private scan?: {
+    head?: string
+    before?: string
+    until?: string
+    behindCursor?: boolean
+  }
+  /**
+   * Cursors committed within the rescan window, oldest first, starting from
+   * the boundary `start` set. A boundary without a signature is `initialSlot`.
+   */
+  private trail: { signature?: string; at: number }[] = []
   private ready?: Promise<void>
   private closed = false
   private readonly lifecycle = new AbortController()
@@ -105,8 +135,11 @@ export class SolanaEventPoller {
   private readonly maxPending: number
   private readonly maxTransactionAgeMs: number
   private readonly recentLimit: number
+  private readonly rescanWindowMs: number
   private expired = 0
   private evicted = 0
+  private incomplete = 0
+  private late = 0
 
   constructor(options: SolanaEventPollerOptions) {
     this.connection = options.connection
@@ -122,6 +155,7 @@ export class SolanaEventPoller {
     this.maxPending = options.maxPendingTransactions ?? 10_000
     this.maxTransactionAgeMs = options.maxTransactionAgeMs ?? 300_000
     this.recentLimit = options.recentEventsLimit ?? 1_000
+    this.rescanWindowMs = options.rescanWindowMs ?? 120_000
     for (const value of [
       this.rpcTimeoutMs,
       this.pageSize,
@@ -133,6 +167,8 @@ export class SolanaEventPoller {
       if (!Number.isInteger(value) || value < 1)
         throw new Error('Poller limits must be positive integers')
     }
+    if (!Number.isInteger(this.rescanWindowMs) || this.rescanWindowMs < 0)
+      throw new Error('Rescan window must be a non-negative integer')
     if (this.pageSize > 1000 || this.maxPending < this.pageSize)
       throw new Error('Invalid page/queue size')
     this.loop = new HttpPollingLoop(
@@ -151,6 +187,14 @@ export class SolanaEventPoller {
       pendingTransactions: this.queue.size,
       expiredTransactions: this.expired,
       evictedTransactions: this.evicted,
+      /**
+       * Transactions the RPC served without the logs, inner instructions or
+       * response event they carry. Each is retried until it ages out, so a
+       * rising count means the RPC is degraded, not that events were lost.
+       */
+      incompleteTransactions: this.incomplete,
+      /** Transactions listed only after a newer one had moved the cursor. */
+      lateTransactions: this.late,
       cursor: this.cursor,
       lastSuccessAt: this.loop.lastSuccessAt,
       lastError: this.loop.lastError,
@@ -170,6 +214,7 @@ export class SolanaEventPoller {
           this.rpcTimeoutMs
         )
       if (this.closed) throw new Error('Event poller is closed')
+      this.trail = [{ signature: afterSignature, at: Date.now() }]
       this.loop.start()
     })().catch((error) => {
       this.ready = undefined
@@ -270,14 +315,7 @@ export class SolanaEventPoller {
 
   private dispatch(events: ChainSignaturesEvent[]): void {
     for (const event of events) {
-      if (
-        ![
-          'signatureRespondedEvent',
-          'signatureErrorEvent',
-          'respondBidirectionalEvent',
-        ].includes(event.name)
-      )
-        continue
+      if (!RESPONSE_EVENTS.includes(event.name)) continue
       const key = `${event.name}:0x${hex.encode(new Uint8Array(event.data.requestId))}`
       this.recent.set(key, event.data)
       while (this.recent.size > this.recentLimit)
@@ -333,8 +371,24 @@ export class SolanaEventPoller {
     }
   }
 
+  /** The oldest cursor still within the rescan window, where a scan stops. */
+  private scanBoundary(now: number): string | undefined {
+    if (this.rescanWindowMs === 0) return this.cursor
+    const cutoff = now - this.rescanWindowMs
+    while (this.trail.length > 1 && this.trail[0].at < cutoff)
+      this.trail.shift()
+    return this.trail.length ? this.trail[0].signature : this.cursor
+  }
+
+  private commitCursor(head: string | undefined, now: number): void {
+    if (!head || head === this.cursor) return
+    this.cursor = head
+    if (this.rescanWindowMs > 0) this.trail.push({ signature: head, at: now })
+  }
+
   private async discover(signal: AbortSignal): Promise<void> {
-    this.scan ??= {}
+    const now = Date.now()
+    this.scan ??= { until: this.scanBoundary(now) }
     const scan = this.scan
     const page = await boundedRpc(
       () =>
@@ -342,7 +396,7 @@ export class SolanaEventPoller {
           this.programId,
           {
             before: scan.before,
-            until: this.cursor,
+            until: scan.until,
             limit: this.pageSize,
           },
           'confirmed'
@@ -351,28 +405,54 @@ export class SolanaEventPoller {
       this.rpcTimeoutMs
     )
     scan.head ??= page[0]?.signature
-    const now = Date.now()
     let complete = page.length < this.pageSize
     for (const entry of page) {
       if (
-        entry.signature === this.cursor ||
+        entry.signature === scan.until ||
         (this.initialSlot !== undefined && entry.slot < this.initialSlot)
       ) {
         complete = true
         break
       }
-      if (!entry.err && !this.seen.has(entry.signature))
-        this.queue.set(entry.signature, {
-          info: entry,
-          firstQueuedAt: this.queue.get(entry.signature)?.firstQueuedAt ?? now,
-        })
+      if (entry.signature === this.cursor) {
+        scan.behindCursor = true
+        continue
+      }
+      if (
+        !entry.err &&
+        !this.seen.has(entry.signature) &&
+        !this.queue.has(entry.signature)
+      ) {
+        // Listed behind the cursor yet never handled: the RPC indexed it
+        // after a newer transaction that an earlier scan already passed.
+        if (scan.behindCursor) this.late++
+        this.queue.set(entry.signature, { info: entry, firstQueuedAt: now })
+      }
     }
     if (complete) {
-      this.cursor = scan.head ?? this.cursor
+      this.commitCursor(scan.head, now)
       this.scan = undefined
     } else {
       scan.before = page[page.length - 1].signature
     }
+  }
+
+  /**
+   * Whether the RPC served a successful transaction without the data its
+   * events are decoded from. A complete response always carries log messages
+   * and inner instructions, even when empty, and a response instruction always
+   * emits a response event.
+   */
+  private isIncomplete(
+    tx: ParsedTransactionWithMeta,
+    events: ChainSignaturesEvent[]
+  ): boolean {
+    const logs = tx.meta?.logMessages
+    if (!logs || !tx.meta?.innerInstructions) return true
+    return (
+      logs.some((log) => log.startsWith(RESPONSE_INSTRUCTION_LOG)) &&
+      !events.some((event) => RESPONSE_EVENTS.includes(event.name))
+    )
   }
 
   private async tick(signal: AbortSignal): Promise<void> {
@@ -417,6 +497,18 @@ export class SolanaEventPoller {
                     tx.meta.logMessages
                   ))
                     events.push(event as ChainSignaturesEvent)
+                if (this.isIncomplete(tx, events)) {
+                  // Retried like an unavailable transaction: marking it seen
+                  // would drop its response for good.
+                  const queued = this.queue.get(signature)
+                  if (queued && !queued.incomplete) {
+                    queued.incomplete = true
+                    this.incomplete++
+                  }
+                  throw new Error(
+                    `Transaction ${signature} was served without its logs or events`
+                  )
+                }
                 this.dispatch(events)
               }
               this.queue.delete(signature)
