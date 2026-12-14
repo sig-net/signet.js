@@ -26,7 +26,7 @@ const signature = (name: string, slot = 100) => ({
 const transaction = (id: number) =>
   ({
     slot: id,
-    meta: { err: null, logMessages: [] },
+    meta: { err: null, logMessages: [], innerInstructions: [] },
   }) as unknown as ParsedTransactionWithMeta
 let poller: SolanaEventPoller | undefined
 let confirmer: HttpTransactionConfirmer | undefined
@@ -309,6 +309,98 @@ describe('shared HTTP event observation', () => {
     await secondRejected
     expect(poller!.stats.pendingWaiters).toBe(0)
     expect(poller!.stats.running).toBe(true)
+  })
+
+  it('retries a transaction served without its logs or events, and counts it', async () => {
+    const rpc = connection()
+    const served = transaction(3)
+    const respond = {
+      ...served,
+      meta: {
+        ...served.meta,
+        logMessages: [
+          `Program ${programId} invoke [1]`,
+          'Program log: Instruction: Respond',
+          `Program ${programId} success`,
+        ],
+      },
+    }
+    rpc.getSignaturesForAddress.mockResolvedValueOnce([signature('respond')])
+    rpc.getParsedTransaction
+      // Logs and inner instructions are missing altogether.
+      .mockResolvedValueOnce({ slot: 3, meta: { err: null } })
+      // A response instruction whose event the inner instructions lack.
+      .mockResolvedValueOnce(respond)
+      .mockResolvedValueOnce(respond)
+    vi.mocked(CpiEventParser.parseCpiEventsFromTransaction)
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce([])
+    create(rpc)
+    await poller!.start('boundary')
+    const wait = poller!.waitForEvent('signatureErrorEvent', '0x03')
+    await flush()
+    expect(poller!.stats.pendingTransactions).toBe(1)
+    expect(poller!.stats.incompleteTransactions).toBe(1)
+    expect(poller!.stats.lastError).toContain('without its logs or events')
+    await vi.advanceTimersByTimeAsync(1_000)
+    // Served complete at last: delivered, and counted once however often it
+    // came back incomplete.
+    expect((await wait).error).toBe('result-3')
+    expect(poller!.stats.pendingTransactions).toBe(0)
+    expect(poller!.stats.incompleteTransactions).toBe(1)
+  })
+
+  it('finds a transaction the RPC indexed behind the cursor', async () => {
+    const rpc = connection()
+    rpc.getSignaturesForAddress
+      .mockResolvedValueOnce([signature('newer', 102)])
+      // 'older' is indexed only after 'newer' moved the cursor past its slot.
+      .mockResolvedValueOnce([
+        signature('newest', 103),
+        signature('newer', 102),
+        signature('older', 101),
+      ])
+    rpc.getParsedTransaction.mockImplementation(async (name: string) =>
+      transaction({ newer: 2, newest: 4, older: 1 }[name]!)
+    )
+    create(rpc)
+    await poller!.start('boundary')
+    await flush()
+    expect(poller!.stats.cursor).toBe('newer')
+    const wait = poller!.waitForEvent('signatureErrorEvent', '0x01')
+    await vi.advanceTimersByTimeAsync(100)
+    // The rescan lists from the cursor before 'newer', not from 'newer'.
+    expect(rpc.getSignaturesForAddress.mock.calls[1][1].until).toBe('boundary')
+    expect((await wait).error).toBe('result-1')
+    expect(poller!.stats.lateTransactions).toBe(1)
+    expect(poller!.stats.cursor).toBe('newest')
+    // Re-listed transactions already handled are not fetched again.
+    expect(rpc.getParsedTransaction).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops rescanning once a cursor leaves the window', async () => {
+    const rpc = connection()
+    rpc.getSignaturesForAddress
+      .mockResolvedValueOnce([signature('a')])
+      .mockResolvedValueOnce([signature('b'), signature('a')])
+    create(rpc, { rescanWindowMs: 1_000 })
+    await poller!.start('boundary')
+    await flush()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(poller!.stats.cursor).toBe('b')
+    await vi.advanceTimersByTimeAsync(2_000)
+    const calls = rpc.getSignaturesForAddress.mock.calls
+    expect(calls[calls.length - 1][1].until).toBe('b')
+  })
+
+  it('scans only past the cursor when rescanning is disabled', async () => {
+    const rpc = connection()
+    rpc.getSignaturesForAddress.mockResolvedValueOnce([signature('a')])
+    create(rpc, { rescanWindowMs: 0 })
+    await poller!.start('boundary')
+    await flush()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(rpc.getSignaturesForAddress.mock.calls[1][1].until).toBe('a')
   })
 
   it('close rejects waits and stops all timers', async () => {
